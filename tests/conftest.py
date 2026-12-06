@@ -19,6 +19,9 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path):
         "GROK_WEBHOOK_URL",
         "GROK_WEBHOOK_KEY",
         "INBOX_TOKEN",
+        "OUTBOX_TOKEN",
+        "OUTBOUND_MODE",
+        "BRIDGE_URL",
         "BOT_DATA_DIR",
         "HEARTBEAT_TO",
     ):
@@ -28,6 +31,9 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path):
     monkeypatch.setenv("GROK_WEBHOOK_URL", "http://127.0.0.1:9/unused")
     monkeypatch.setenv("GROK_WEBHOOK_KEY", "test-key")
     monkeypatch.setenv("INBOX_TOKEN", "test-token")
+    monkeypatch.setenv("OUTBOX_TOKEN", "outbox-token")
+    # Existing webhook tests opt into POST. Production default is outbox.
+    monkeypatch.setenv("OUTBOUND_MODE", "webhook")
     return tmp_path
 
 

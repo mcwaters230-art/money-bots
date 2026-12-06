@@ -20,3 +20,6 @@ signals/inbox/*.json
 inbox.jsonl
 outbox_failed.jsonl
 *.jsonl.retrying
+outbox.sqlite
+outbox.sqlite-wal
+outbox.sqlite-shm

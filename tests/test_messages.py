@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pythonanywhere_bot.config import DEFAULT_WEBHOOK_URL
+from pythonanywhere_bot.config import DEFAULT_OUTBOUND_MODE, DEFAULT_WEBHOOK_URL, get_settings
 from pythonanywhere_bot.messages import (
     MAX_TEXT_LENGTH,
     ValidationError,
@@ -21,6 +21,12 @@ def test_documented_defaults() -> None:
         == "https://api2.cursor.sh/automations/webhook/599673ad-381f-5c56-b4b8-728ac1d49426"
     )
     assert DEFAULT_TIMEOUT_SECONDS == 8
+    assert DEFAULT_OUTBOUND_MODE == "outbox"
+
+
+def test_unset_mode_defaults_to_outbox(monkeypatch) -> None:
+    monkeypatch.delenv("OUTBOUND_MODE", raising=False)
+    assert get_settings().outbound_mode == "outbox"
 
 
 def test_valid_message_keeps_field_names() -> None:

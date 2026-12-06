@@ -1,7 +1,8 @@
-"""Scheduled heartbeat: ``python -m pythonanywhere_bot.heartbeat``.
+"""Heartbeat: ``python -m pythonanywhere_bot.heartbeat``.
 
-Sends ``type=heartbeat`` to ``HEARTBEAT_TO`` (default ``viper``). Point a
-PythonAnywhere scheduled task at this module. See DEPLOY.md.
+In the default outbox mode this queues ``type=heartbeat`` for Viper to pull.
+Webhook mode POSTs it. ``HEARTBEAT_TO`` defaults to ``viper``. On a free
+PythonAnywhere account, run it by hand. See DEPLOY.md.
 """
 
 from __future__ import annotations
@@ -38,7 +39,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not result.ok:
         print(result.error or "heartbeat failed", file=sys.stderr)
         return 1
-    print(f"heartbeat sent to {destination}")
+    verb = "queued" if result.queued else "sent"
+    print(f"heartbeat {verb} to {destination}")
     return 0
 
 

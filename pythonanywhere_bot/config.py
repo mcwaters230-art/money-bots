@@ -17,6 +17,8 @@ DEFAULT_WEBHOOK_URL = (
     "599673ad-381f-5c56-b4b8-728ac1d49426"
 )
 DEFAULT_BOT_NAME = "pa-bot"
+DEFAULT_OUTBOUND_MODE = "outbox"
+OUTBOUND_MODES = frozenset({"outbox", "webhook"})
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent
@@ -58,6 +60,8 @@ class Settings:
     grok_webhook_url: str
     grok_webhook_key: str
     inbox_token: str
+    outbox_token: str
+    outbound_mode: str
     data_dir: Path
 
     @property
@@ -68,6 +72,10 @@ class Settings:
     def outbox_failed_path(self) -> Path:
         return self.data_dir / "outbox_failed.jsonl"
 
+    @property
+    def outbox_db_path(self) -> Path:
+        return self.data_dir / "outbox.sqlite"
+
 
 def get_settings() -> Settings:
     """Read the current settings. Safe to call on every request."""
@@ -76,10 +84,13 @@ def get_settings() -> Settings:
     data_dir = Path(data_dir_raw) if data_dir_raw else REPO_ROOT / "logs"
     bot_name = os.environ.get("BOT_NAME", "").strip() or DEFAULT_BOT_NAME
     webhook_url = os.environ.get("GROK_WEBHOOK_URL", "").strip() or DEFAULT_WEBHOOK_URL
+    outbound_mode = os.environ.get("OUTBOUND_MODE", "").strip().lower() or DEFAULT_OUTBOUND_MODE
     return Settings(
         bot_name=bot_name,
         grok_webhook_url=webhook_url,
         grok_webhook_key=os.environ.get("GROK_WEBHOOK_KEY", "").strip(),
         inbox_token=os.environ.get("INBOX_TOKEN", "").strip(),
+        outbox_token=os.environ.get("OUTBOX_TOKEN", "").strip(),
+        outbound_mode=outbound_mode,
         data_dir=data_dir,
     )

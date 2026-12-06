@@ -45,7 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not result.ok:
         print(result.error or "send failed", file=sys.stderr)
         return 1
-    print("sent")
+    print("queued" if result.queued else "sent")
     return 0
 
 

@@ -1,9 +1,9 @@
-"""POST one JSON message to the Grok Bots webhook.
+"""Deliver one validated message.
 
-One try, 8 second timeout. A network error or a non-2xx response is appended
-to ``logs/outbox_failed.jsonl`` so ``retry_failed`` can send it later.
-``requests`` follows the ``https_proxy`` PythonAnywhere already sets, so a
-free account uses the allowlist proxy without extra code.
+``OUTBOUND_MODE=outbox`` (the default, and the free-plan path) appends the
+message to ``logs/outbox.sqlite``. ``OUTBOUND_MODE=webhook`` POSTs it once,
+with an 8 second timeout, and appends failures to ``logs/outbox_failed.jsonl``.
+``requests`` follows the ``https_proxy`` PythonAnywhere already sets.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import requests
 
 from pythonanywhere_bot.config import get_settings
 from pythonanywhere_bot.messages import ValidationError, validate_message
+from pythonanywhere_bot.outbox_db import enqueue
 from pythonanywhere_bot.store import append_jsonl, lock
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ class SendResult:
     ok: bool
     status_code: int | None = None
     error: str | None = None
+    queued: bool = False
 
 
 def send(
@@ -37,9 +39,19 @@ def send(
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     record_failure: bool = True,
 ) -> SendResult:
-    """Validate and POST ``message``. Invalid messages are not saved for retry."""
+    """Validate ``message``, then queue it or POST it.
+
+    Invalid messages are not stored. Outbox mode does not open a network
+    connection. Webhook mode is the previous POST behavior.
+    """
     validate_message(message)
     settings = get_settings()
+    if settings.outbound_mode == "outbox":
+        enqueue(settings.outbox_db_path, message)
+        logger.info("queued type=%s to=%s", message.get("type"), message.get("to"))
+        return SendResult(ok=True, queued=True)
+    if settings.outbound_mode != "webhook":
+        return SendResult(ok=False, error="OUTBOUND_MODE must be outbox or webhook")
     if not settings.grok_webhook_key:
         return _fail(
             message,
