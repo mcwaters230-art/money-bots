@@ -1,0 +1,25 @@
+# Secrets. The real file lives only on PythonAnywhere.
+.env
+
+# Runtime logs, the inbox, and the failed-send outbox.
+# Ignore the contents, not the directory, so logs/.gitkeep stays in git.
+logs/*
+!logs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Signal drops from later bots.
+signals/inbox/*.json
+
+# If a command is run with a different data directory, still ignore these names.
+inbox.jsonl
+outbox_failed.jsonl
+*.jsonl.retrying
+outbox.sqlite
+outbox.sqlite-wal
+outbox.sqlite-shm
