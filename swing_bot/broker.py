@@ -479,6 +479,7 @@ def _one_order(row: Any) -> WorkingOrder | None:
     order_id = row.get("order_id")
     filled = row.get("filled_price")
     limit = row.get("limit_price")
+    filled_qty = row.get("filled_quantity")
     quantity = row.get("total_quantity", row.get("quantity"))
     return WorkingOrder(
         client_order_id=client_order_id,
@@ -489,6 +490,7 @@ def _one_order(row: Any) -> WorkingOrder | None:
         quantity=_dec(quantity),
         filled_price=Decimal(str(filled)) if filled not in (None, "") else None,
         limit_price=Decimal(str(limit)) if limit not in (None, "") else None,
+        filled_quantity=Decimal(str(filled_qty)) if filled_qty not in (None, "") else None,
     )
 
 

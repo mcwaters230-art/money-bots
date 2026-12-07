@@ -183,8 +183,10 @@ def test_parsers_read_the_documented_payloads() -> None:
                             "order_id": "oid",
                             "symbol": "RTX",
                             "side": "BUY",
-                            "status": "SUBMITTED",
+                            "status": "FILLED",
                             "total_quantity": "1",
+                            "filled_quantity": "1",
+                            "filled_price": "11.0",
                         }
                     ],
                 }
@@ -193,7 +195,9 @@ def test_parsers_read_the_documented_payloads() -> None:
     )
     assert page == "next"
     assert orders[0].symbol == "RTX"
-    assert orders[0].status == "SUBMITTED"
+    assert orders[0].status == "FILLED"
+    assert orders[0].filled_quantity == Decimal("1")
+    assert orders[0].quantity == Decimal("1")
 
 
 def test_rejects_option_short_and_disallowed_ticker(tmp_path: Path) -> None:
@@ -516,6 +520,67 @@ def test_dry_cycle_does_not_block_the_live_gnw_exit(tmp_path: Path) -> None:
     assert [(item.symbol, item.side, str(item.quantity), item.reason) for item in live.placed] == [
         ("GNW", "SELL", "1", "take_profit")
     ]
+
+
+def test_reconcile_books_a_filled_pending_order(tmp_path: Path) -> None:
+    broker = FakeBroker()
+    broker.orders.append(
+        WorkingOrder(
+            client_order_id="gnw-sell",
+            order_id="oid",
+            symbol="GNW",
+            side="SELL",
+            status="FILLED",
+            quantity=Decimal("2"),
+            filled_price=Decimal("7.57"),
+            limit_price=Decimal("7.57"),
+            filled_quantity=Decimal("1"),
+        )
+    )
+    paths = Paths(tmp_path)
+    save_state(
+        paths.state_path,
+        {
+            **_empty(),
+            "pending": {
+                "gnw-sell": {
+                    "symbol": "GNW",
+                    "side": "SELL",
+                    "qty": "2",
+                    "limit_price": "7.57",
+                    "reason": "take_profit",
+                    "cost": "7.00",
+                }
+            },
+        },
+    )
+    run_cycle(make_config(live_trading=True, sell_only_tickers=("GNW",)), broker, paths, MONDAY)
+    notes = [row["text"] for row in _read(paths.notify_log)]
+    assert notes == ["FILLED SELL GNW 1 @ 7.57 pnl 0.57"]
+    saved = json.loads(paths.state_path.read_text(encoding="utf-8"))
+    assert "gnw-sell" not in saved["pending"]
+    assert "gnw-sell" in saved["booked"]
+
+
+def test_run_keeps_looping_after_an_unexpected_cycle_error(tmp_path: Path) -> None:
+    from swing_bot.cycle import run_forever
+
+    class Boom(FakeBroker):
+        def accounts(self):
+            raise AttributeError("filled_quantity")
+
+    slept: list[float] = []
+    run_forever(
+        make_config(live_trading=True),
+        Boom(),
+        Paths(tmp_path),
+        clock=lambda: MONDAY,
+        sleep=slept.append,
+        max_loops=2,
+    )
+    assert len(slept) == 2
+    errors = [row["error"] for row in _read(tmp_path / "logs" / "swing_bot.log") if row.get("event") == "broker_error"]
+    assert errors == ["AttributeError: filled_quantity", "AttributeError: filled_quantity"]
 
 
 def test_ignores_manual_holdings_and_sells_only_gnw(tmp_path: Path) -> None:

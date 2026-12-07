@@ -30,6 +30,7 @@ class WorkingOrder:
     quantity: Decimal
     filled_price: Decimal | None
     limit_price: Decimal | None
+    filled_quantity: Decimal | None = None
 
 
 @dataclass(frozen=True)

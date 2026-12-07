@@ -151,7 +151,7 @@ def _reconcile(config, broker, paths, state, now, account_id, positions) -> None
             now,
             symbol=found.symbol,
             side=found.side,
-            quantity=found.filled_quantity or dec(meta.get("qty")),
+            quantity=found.filled_quantity or found.quantity or dec(meta.get("qty")),
             limit_price=dec(meta.get("limit_price")),
             order_id=found.order_id,
             fill_price=found.filled_price,
@@ -783,24 +783,15 @@ def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, m
         action, wake = plan(now)
         ny_day = as_ny(now).date()
         if action == "premarket":
-            try:
-                run_premarket(config, broker, paths, now)
-            except BrokerError as exc:
-                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+            _keep_going(paths, now, lambda: run_premarket(config, broker, paths, now))
             sleep(_wait_seconds(clock, wake))
             continue
         if action == "session":
-            try:
-                run_cycle(config, broker, paths, now)
-            except BrokerError as exc:
-                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+            _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
             sleep(next_delay_seconds(clock(), config.strategy.check_interval_minutes))
             continue
         if action == "after_close":
-            try:
-                run_cycle(config, broker, paths, now)
-            except BrokerError as exc:
-                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+            _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
         key = f"{ny_day.isoformat()}:{action}"
         if key not in announced and (action == "after_close" or not is_trading_day(ny_day)):
             announced.add(key)
@@ -810,6 +801,13 @@ def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, m
                 {"event": "market_closed_sleep", "until": wake.isoformat(), "reason": action},
             )
         sleep(_wait_seconds(clock, wake))
+
+
+def _keep_going(paths: Paths, now: datetime, step) -> None:
+    try:
+        step()
+    except Exception as exc:
+        _event(paths, now, {"event": "broker_error", "error": f"{exc.__class__.__name__}: {exc}"})
 
 
 def _wait_seconds(clock, wake: datetime) -> float:
