@@ -498,6 +498,26 @@ def test_uncovered_calendar_and_a_second_process_do_not_trade(tmp_path: Path) ->
     assert "another swing_bot is running" in _reasons(locked)
 
 
+def test_dry_cycle_does_not_block_the_live_gnw_exit(tmp_path: Path) -> None:
+    paths = Paths(tmp_path)
+    dry = FakeBroker()
+    dry.prices["GNW"] = Decimal("7.57")
+    dry.holdings.append(_position("GNW", Decimal("1"), Decimal("7"), Decimal("0.57")))
+    run_cycle(make_config(live_trading=False, sell_only_tickers=("GNW",)), dry, paths, MONDAY)
+    assert dry.placed == []
+    live_text = paths.state_path.read_text(encoding="utf-8") if paths.state_path.is_file() else ""
+    assert "GNW" not in live_text
+    assert "GNW" in paths.dry_state_path.read_text(encoding="utf-8")
+
+    live = FakeBroker()
+    live.prices["GNW"] = Decimal("7.57")
+    live.holdings.append(_position("GNW", Decimal("1"), Decimal("7"), Decimal("0.57")))
+    run_cycle(make_config(live_trading=True, sell_only_tickers=("GNW",)), live, paths, MONDAY)
+    assert [(item.symbol, item.side, str(item.quantity), item.reason) for item in live.placed] == [
+        ("GNW", "SELL", "1", "take_profit")
+    ]
+
+
 def test_ignores_manual_holdings_and_sells_only_gnw(tmp_path: Path) -> None:
     broker = FakeBroker()
     broker.prices.update({"GNW": Decimal("7.57"), "MSFT": Decimal("200"), "LMT": Decimal("20")})
@@ -602,7 +622,11 @@ def test_goal_line_does_not_change_orders(tmp_path: Path) -> None:
             (row["symbol"], row["side"], row["qty"], row["reason"])
             for row in _read(paths.orders_log)
         ]
-        return orders, json.loads(paths.state_path.read_text(encoding="utf-8")).get("goal_start_equity")
+        live = json.loads(paths.state_path.read_text(encoding="utf-8"))
+        assert live.get("goal_start_equity") is None
+        dry = paths.dry_state_path
+        start = json.loads(dry.read_text(encoding="utf-8")).get("goal_start_equity") if dry.is_file() else None
+        return orders, start
 
     goal = Goal(Decimal("25000"), date(2026, 12, 7), date(2027, 3, 7))
     without, start_without = run(tmp_path / "plain", None)

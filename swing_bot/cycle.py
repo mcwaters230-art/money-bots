@@ -39,8 +39,23 @@ def run_cycle(config: Config, broker: Broker, paths: Paths, now: datetime) -> No
         _event(paths, now, {"event": "locked", "reason": "another swing_bot is running"})
 
 
+def _ledger_io(config: Config, paths: Paths) -> tuple[Path, Path]:
+    """Return the ledger to read and the ledger to write.
+
+    A dry run may read the live ledger so it can see opens. It writes only
+    ``swing_state.dry.json``, so ``exit_done`` from a dry ``once`` cannot
+    block a later live exit.
+    """
+    if config.live_trading:
+        return paths.state_path, paths.state_path
+    if paths.dry_state_path.is_file():
+        return paths.dry_state_path, paths.dry_state_path
+    return paths.state_path, paths.dry_state_path
+
+
 def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> None:
-    state, corrupt = load_state(paths.state_path)
+    load_path, save_path = _ledger_io(config, paths)
+    state, corrupt = load_state(load_path)
     if corrupt:
         _event(paths, now, {"event": "state_reset", "reason": "ledger was not json"})
         state = empty_state()
@@ -57,7 +72,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
                 now,
                 {"event": "closed", "reason": gap or "outside the NYSE session"},
             )
-        save_state(paths.state_path, state)
+        save_state(save_path, state)
         return
 
     try:
@@ -68,7 +83,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
         closes = broker.daily_closes(list(config.allowed_tickers), config.strategy.sma_slow)
     except BrokerError as exc:
         _event(paths, now, {"event": "broker_error", "error": str(exc)})
-        save_state(paths.state_path, state)
+        save_state(save_path, state)
         if is_rate_limit(str(exc)):
             return
         raise
@@ -89,7 +104,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
             config, broker, paths, state, now, day, account_id, positions, working, prices, closes
         )
     _capture_goal(config, broker, paths, state, now)
-    save_state(paths.state_path, state)
+    save_state(save_path, state)
 
 
 def _account_id(broker: Broker) -> str:

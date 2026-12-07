@@ -122,6 +122,10 @@ class Paths:
     def state_path(self) -> Path:
         return self.logs / "swing_state.json"
 
+    @property
+    def dry_state_path(self) -> Path:
+        return self.logs / "swing_state.dry.json"
+
 
 def repo_paths() -> Paths:
     return Paths(REPO_ROOT)
