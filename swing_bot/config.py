@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -39,6 +40,13 @@ class Strategy:
 
 
 @dataclass(frozen=True)
+class Goal:
+    target_equity: Decimal
+    start_date: date
+    target_date: date
+
+
+@dataclass(frozen=True)
 class Config:
     max_dollars_per_trade: Decimal
     max_open_positions: int
@@ -49,6 +57,8 @@ class Config:
     live_trading: bool
     approved_signal_sources: tuple[str, ...]
     strategy: Strategy
+    sell_only_tickers: tuple[str, ...] = ()
+    goal: Goal | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -148,6 +158,22 @@ def load_config(path: Path | None = None) -> Config:
         live_trading=bool(raw["live_trading"]),
         approved_signal_sources=tuple(str(source).strip() for source in sources if str(source).strip()),
         strategy=strategy,
+        sell_only_tickers=tuple(
+            str(ticker).strip().upper() for ticker in (raw.get("sell_only_tickers") or [])
+        ),
+        goal=_goal(raw.get("goal")),
+    )
+
+
+def _goal(raw: object) -> Goal | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("goal must be a mapping")
+    return Goal(
+        target_equity=Decimal(str(raw["target_equity"])),
+        start_date=date.fromisoformat(str(raw["start_date"])),
+        target_date=date.fromisoformat(str(raw["target_date"])),
     )
 
 

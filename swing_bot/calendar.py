@@ -98,6 +98,41 @@ def sessions_held(entry: date, today: date) -> int:
     return count
 
 
+PREMARKET = time(9, 0)
+
+
+def plan(now: datetime) -> tuple[str, datetime]:
+    """What `run` should do now, and when it should wake if it is not in the session.
+
+    The session wake time is the cash close. The loop itself sleeps one
+    check interval at a time until that close.
+    """
+    ny = as_ny(now)
+    day = ny.date()
+    current = ny.timetz().replace(tzinfo=None)
+    if is_trading_day(day):
+        if current < PREMARKET:
+            return "sleep", datetime.combine(day, PREMARKET, tzinfo=NY)
+        if current < OPEN:
+            return "premarket", datetime.combine(day, OPEN, tzinfo=NY)
+        close_at = datetime.combine(day, close_time(day), tzinfo=NY)
+        if current < close_time(day):
+            return "session", close_at
+        return "after_close", _next_premarket(ny)
+    return "sleep", _next_premarket(ny)
+
+
+def _next_premarket(ny: datetime) -> datetime:
+    day = ny.date()
+    for _ in range(14):
+        if is_trading_day(day):
+            start = datetime.combine(day, PREMARKET, tzinfo=NY)
+            if start > ny:
+                return start
+        day += timedelta(days=1)
+    return ny + timedelta(days=1)
+
+
 def next_delay_seconds(now: datetime, interval_minutes: int) -> float:
     ny = as_ny(now)
     if in_session(now):

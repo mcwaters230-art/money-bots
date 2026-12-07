@@ -33,6 +33,7 @@ def empty_state() -> dict[str, Any]:
         "pending": {},
         "noted": {},
         "cancels": [],
+        "goal_start_equity": None,
     }
 
 

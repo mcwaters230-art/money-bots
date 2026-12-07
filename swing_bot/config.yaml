@@ -10,6 +10,14 @@ allowed_tickers:
 allow_naked_short_options: false
 live_trading: false
 approved_signal_sources: []
+sell_only_tickers:
+  - GNW
+
+# Informational only. No order reads this block.
+goal:
+  target_equity: 25000
+  start_date: 2026-12-07
+  target_date: 2027-03-07
 
 # DEFAULTS PENDING OWNER CONFIRMATION
 strategy:

@@ -36,9 +36,12 @@ export WEBULL_APP_SECRET=...
 python -m swing_bot check
 python -m swing_bot once
 python -m swing_bot run
+python -m swing_bot premarket --dry-run
 ```
 
-`check` reads the account list and balance, prints one non-secret line, and exits non-zero with Webull's error text when the call fails. `once` runs one cycle. `run` repeats during the regular NYSE session. The holiday table covers 2026 through 2028. After that the session stays closed until the table is extended.
+`sell_only_tickers` may be sold from the broker's average cost. The bot does not buy them. `goal` is a progress line on the end-of-day summary. It does not change an order.
+
+`check` reads the account list and balance, prints one non-secret line, and exits non-zero with Webull's error text when the call fails. `once` runs one cycle. `run` stays up. At 09:00 ET it logs the pre-market gap and reads the inbox. From 09:30 to the cash close it trades. Then it sleeps until the next trading day's 09:00. Weekends and holidays sleep through. The holiday table covers 2026 through 2028. After that the session stays closed until the table is extended.
 
 Drop a signal JSON file in `signals/inbox/`. The bot moves it to `signals/processed/` or `signals/rejected/` and appends the reason to `logs/swing_bot.log`. Orders go to `logs/orders.jsonl`. Filled trades and the end-of-day line go to `logs/notify_outbox.jsonl`.
 

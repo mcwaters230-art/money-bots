@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from swing_bot.broker import (
+    BrokerError,
     balance_summary,
     order_payload,
     parse_bars,
@@ -46,6 +47,11 @@ def test_shipped_config_keeps_the_owner_ceilings() -> None:
     assert config.allow_naked_short_options is False
     assert config.live_trading is False
     assert config.approved_signal_sources == ()
+    assert config.sell_only_tickers == ("GNW",)
+    assert config.goal is not None
+    assert config.goal.target_equity == Decimal("25000")
+    assert config.goal.start_date.isoformat() == "2026-12-07"
+    assert config.goal.target_date.isoformat() == "2027-03-07"
     assert config.strategy.stop_loss_pct == Decimal("3")
     assert config.strategy.max_hold_days == 10
     assert config.strategy.check_interval_minutes == 15
@@ -266,6 +272,10 @@ def test_max_open_positions_blocks_a_new_entry(tmp_path: Path) -> None:
     for symbol in ("NVDA", "AAPL", "RTX"):
         broker.holdings.append(_position(symbol, Decimal("1"), Decimal("20"), Decimal("0")))
         broker.prices[symbol] = Decimal("20")
+    save_state(
+        Paths(tmp_path).state_path,
+        {**_empty(), "opened": {"NVDA": "2026-12-07", "AAPL": "2026-12-07", "RTX": "2026-12-07"}},
+    )
     _signal(tmp_path, "a.json", ticker="LMT", source="scan")
     run_cycle(
         make_config(live_trading=True, approved_signal_sources=("scan",)),
@@ -284,9 +294,29 @@ def test_daily_loss_halts_cancels_entries_and_lasts_until_the_next_session(tmp_p
     broker.orders.append(
         WorkingOrder("buy-rtx", "oid", "RTX", "BUY", "SUBMITTED", Decimal("1"), None, Decimal("20"))
     )
+    broker.orders.append(
+        WorkingOrder("manual-msft", "m", "MSFT", "BUY", "SUBMITTED", Decimal("1"), None, Decimal("10"))
+    )
     _signal(tmp_path, "a.json", ticker="AAPL", source="scan")
     paths = Paths(tmp_path)
-    save_state(paths.state_path, {**_empty(), "realized": {"2026-12-07": "-30"}})
+    save_state(
+        paths.state_path,
+        {
+            **_empty(),
+            "realized": {"2026-12-07": "-30"},
+            "opened": {"NVDA": "2026-12-01"},
+            "pending": {
+                "buy-rtx": {
+                    "symbol": "RTX",
+                    "side": "BUY",
+                    "qty": "1",
+                    "limit_price": "20.00",
+                    "reason": "signal:scan",
+                    "cost": None,
+                }
+            },
+        },
+    )
     config = make_config(live_trading=True, approved_signal_sources=("scan",))
     run_cycle(config, broker, paths, MONDAY)
     assert (tmp_path / "logs" / "halt-2026-12-07").is_file()
@@ -468,6 +498,208 @@ def test_uncovered_calendar_and_a_second_process_do_not_trade(tmp_path: Path) ->
     assert "another swing_bot is running" in _reasons(locked)
 
 
+def test_ignores_manual_holdings_and_sells_only_gnw(tmp_path: Path) -> None:
+    broker = FakeBroker()
+    broker.prices.update({"GNW": Decimal("7.57"), "MSFT": Decimal("200"), "LMT": Decimal("20")})
+    broker.holdings.append(_position("GNW", Decimal("1"), Decimal("7"), Decimal("0.57")))
+    broker.holdings.append(_position("MSFT", Decimal("2"), Decimal("100"), Decimal("200")))
+    _signal(tmp_path, "buy-gnw.json", ticker="GNW", source="scan")
+    _signal(tmp_path, "buy-lmt.json", ticker="LMT", source="scan")
+    config = make_config(
+        live_trading=True,
+        approved_signal_sources=("scan",),
+        sell_only_tickers=("GNW",),
+    )
+    run_cycle(config, broker, Paths(tmp_path), MONDAY)
+    sells = [intent for intent in broker.placed if intent.side == "SELL"]
+    buys = [intent for intent in broker.placed if intent.side == "BUY"]
+    assert [(intent.symbol, str(intent.quantity), intent.reason) for intent in sells] == [
+        ("GNW", "1", "take_profit")
+    ]
+    assert [intent.symbol for intent in buys] == ["LMT"]
+    assert "MSFT" not in {intent.symbol for intent in broker.placed}
+    assert "sell only" in _reasons(tmp_path)
+    saved = json.loads((tmp_path / "logs" / "swing_state.json").read_text(encoding="utf-8"))
+    assert "GNW" not in saved["opened"]
+    assert "MSFT" not in saved["opened"]
+    assert broker.quote_calls == [["AAPL", "GNW", "LMT", "NVDA", "RTX"]]
+    assert broker.bar_calls == [["NVDA", "AAPL", "RTX", "LMT"]]
+
+
+def test_foreign_holdings_do_not_use_a_position_slot(tmp_path: Path) -> None:
+    broker = FakeBroker()
+    broker.prices["LMT"] = Decimal("20")
+    for symbol, price in (("MSFT", "100"), ("AMD", "80"), ("BA", "150")):
+        broker.holdings.append(_position(symbol, Decimal("1"), Decimal(price), Decimal("0")))
+    _signal(tmp_path, "a.json", ticker="LMT", source="scan")
+    run_cycle(
+        make_config(live_trading=True, approved_signal_sources=("scan",)),
+        broker,
+        Paths(tmp_path),
+        MONDAY,
+    )
+    assert [intent.symbol for intent in broker.placed] == ["LMT"]
+
+
+def test_rate_limit_retries_then_continues(tmp_path: Path) -> None:
+    from swing_bot.broker import RateGate, limited_call
+
+    clock = _Clock()
+    gate = RateGate(clock.sleep, clock.time)
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise BrokerError("HTTP Status: 429, Code: TOO_MANY_REQUESTS")
+        return "ok"
+
+    assert limited_call(flaky, bucket="positions", gate=gate) == "ok"
+    assert calls["n"] == 3
+    assert 1 in clock.slept and 2 in clock.slept
+
+    clock.slept.clear()
+    limited_call(lambda: "a", bucket="quotes", gate=gate)
+    limited_call(lambda: "b", bucket="quotes", gate=gate)
+    assert len(clock.slept) == 1
+    assert abs(clock.slept[0] - 0.21) < 1e-9
+
+    class Limited(FakeBroker):
+        def positions(self, account_id: str):
+            raise BrokerError("HTTP Status: 429, Code: TOO_MANY_REQUESTS")
+
+    _signal(tmp_path, "a.json", source="scan")
+    run_cycle(make_config(approved_signal_sources=("scan",)), Limited(), Paths(tmp_path), MONDAY)
+    assert (tmp_path / "signals" / "inbox" / "a.json").is_file()
+    assert "429" in (tmp_path / "logs" / "swing_bot.log").read_text(encoding="utf-8")
+
+
+def test_goal_line_does_not_change_orders(tmp_path: Path) -> None:
+    from swing_bot.config import Goal
+
+    def run(root: Path, goal: Goal | None):
+        broker = FakeBroker()
+        broker.equity = Decimal("12500")
+        broker.prices.update({"AAPL": Decimal("103"), "GNW": Decimal("7.57"), "LMT": Decimal("20"), "MSFT": Decimal("200")})
+        broker.holdings.append(_position("AAPL", Decimal("1"), Decimal("100"), Decimal("3")))
+        broker.holdings.append(_position("GNW", Decimal("1"), Decimal("7"), Decimal("0.57")))
+        broker.holdings.append(_position("MSFT", Decimal("1"), Decimal("100"), Decimal("100")))
+        _signal(root, "lmt.json", ticker="LMT", source="scan")
+        paths = Paths(root)
+        save_state(paths.state_path, {**_empty(), "opened": {"AAPL": "2026-12-07"}})
+        run_cycle(
+            make_config(
+                live_trading=False,
+                approved_signal_sources=("scan",),
+                sell_only_tickers=("GNW",),
+                goal=goal,
+            ),
+            broker,
+            paths,
+            MONDAY,
+        )
+        orders = [
+            (row["symbol"], row["side"], row["qty"], row["reason"])
+            for row in _read(paths.orders_log)
+        ]
+        return orders, json.loads(paths.state_path.read_text(encoding="utf-8")).get("goal_start_equity")
+
+    goal = Goal(Decimal("25000"), date(2026, 12, 7), date(2027, 3, 7))
+    without, start_without = run(tmp_path / "plain", None)
+    with_goal, start_with = run(tmp_path / "goal", goal)
+    assert without == with_goal
+    assert ("GNW", "SELL", "1", "take_profit") in without
+    assert ("LMT", "BUY", "2", "signal:scan") in without
+    assert start_without is None
+    assert start_with == "12500.00"
+
+    summary = FakeBroker()
+    summary.equity = Decimal("12500")
+    root = tmp_path / "eod"
+    paths = Paths(root)
+    save_state(paths.state_path, {**_empty(), "goal_start_equity": "10000.00"})
+    run_cycle(
+        make_config(goal=goal),
+        summary,
+        paths,
+        datetime(2026, 12, 7, 16, 5, tzinfo=NY),
+    )
+    notes = [row["text"] for row in _read(paths.notify_log)]
+    assert notes[0].startswith("EOD ")
+    assert notes[1] == "GOAL equity=12500.00 progress=16.7% days=90 need=0.77%/day"
+
+
+def test_scheduler_uses_the_nyse_clock(tmp_path: Path) -> None:
+    from swing_bot.calendar import plan
+    from swing_bot.cycle import run_forever
+
+    assert plan(datetime(2026, 12, 7, 8, 0, tzinfo=NY)) == (
+        "sleep",
+        datetime(2026, 12, 7, 9, 0, tzinfo=NY),
+    )
+    assert plan(datetime(2026, 12, 7, 9, 5, tzinfo=NY)) == (
+        "premarket",
+        datetime(2026, 12, 7, 9, 30, tzinfo=NY),
+    )
+    assert plan(MONDAY) == ("session", datetime(2026, 12, 7, 16, 0, tzinfo=NY))
+    assert plan(datetime(2026, 12, 7, 16, 5, tzinfo=NY)) == (
+        "after_close",
+        datetime(2026, 12, 8, 9, 0, tzinfo=NY),
+    )
+    assert plan(datetime(2026, 12, 5, 11, 0, tzinfo=NY)) == (
+        "sleep",
+        datetime(2026, 12, 7, 9, 0, tzinfo=NY),
+    )
+    assert plan(datetime(2026, 7, 3, 10, 0, tzinfo=NY)) == (
+        "sleep",
+        datetime(2026, 7, 6, 9, 0, tzinfo=NY),
+    )
+    assert plan(datetime(2026, 12, 24, 12, 0, tzinfo=NY)) == (
+        "session",
+        datetime(2026, 12, 24, 13, 0, tzinfo=NY),
+    )
+    assert plan(datetime(2026, 12, 24, 13, 5, tzinfo=NY)) == (
+        "after_close",
+        datetime(2026, 12, 28, 9, 0, tzinfo=NY),
+    )
+
+    broker = FakeBroker()
+    for symbol in ("NVDA", "AAPL", "RTX", "LMT", "GNW"):
+        broker.prices[symbol] = Decimal("10")
+        broker.previous_closes[symbol] = Decimal("9.50")
+    _signal(tmp_path, "held.json", source="scan")
+    _signal(tmp_path, "egg.json", source="dr-eggbot")
+    slept: list[float] = []
+    run_forever(
+        make_config(live_trading=True, approved_signal_sources=("scan",), sell_only_tickers=("GNW",)),
+        broker,
+        Paths(tmp_path),
+        clock=lambda: datetime(2026, 12, 7, 9, 5, tzinfo=NY),
+        sleep=slept.append,
+        max_loops=1,
+    )
+    assert broker.placed == []
+    assert (tmp_path / "signals" / "inbox" / "held.json").is_file()
+    assert (tmp_path / "signals" / "processed" / "egg.json").is_file()
+    assert broker.premarket_calls == [["AAPL", "GNW", "LMT", "NVDA", "RTX"]]
+    events = [row["event"] for row in _read(tmp_path / "logs" / "swing_bot.log")]
+    assert "premarket_wake" in events
+    assert "premarket" in events
+    assert slept == [25 * 60]
+
+    weekend = tmp_path / "weekend"
+    run_forever(
+        make_config(),
+        FakeBroker(),
+        Paths(weekend),
+        clock=lambda: datetime(2026, 12, 5, 11, 0, tzinfo=NY),
+        sleep=lambda seconds: None,
+        max_loops=1,
+    )
+    weekend_events = [row["event"] for row in _read(weekend / "logs" / "swing_bot.log")]
+    assert weekend_events == ["market_closed_sleep"]
+
+
 def test_redact_and_balance_summary() -> None:
     assert redact("denied secret-xyz", ("secret-xyz",)) == "denied ***"
     assert balance_summary({"data": {"cash_balance": "5"}}) == "cash_balance=5"
@@ -539,6 +771,19 @@ def _reasons(root: Path) -> list[str]:
     return [str(row.get("reason")) for row in _read(root / "logs" / "swing_bot.log")]
 
 
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept: list[float] = []
+
+    def time(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
 class FakeBroker:
     fractional_shares = True
 
@@ -549,12 +794,17 @@ class FakeBroker:
         self.closes: dict[str, list[Decimal]] = {}
         self.placed: list[OrderIntent] = []
         self.cancelled: list[str] = []
+        self.quote_calls: list[list[str]] = []
+        self.bar_calls: list[list[str]] = []
+        self.premarket_calls: list[list[str]] = []
+        self.previous_closes: dict[str, Decimal] = {}
+        self.equity = Decimal("10000")
 
     def accounts(self):
         return [Account("acct-1", "CASH")]
 
     def balance(self, account_id: str):
-        return {"buying_power": "1000"}
+        return {"total_net_liquidation_value": str(self.equity), "buying_power": "1000"}
 
     def positions(self, account_id: str):
         return list(self.holdings)
@@ -563,9 +813,19 @@ class FakeBroker:
         return [order for order in self.orders if order.status in {"PENDING", "SUBMITTED", "PARTIAL_FILLED"}]
 
     def quotes(self, symbols: list[str]):
+        self.quote_calls.append(list(symbols))
         return {symbol: self.prices[symbol] for symbol in symbols if symbol in self.prices}
 
+    def premarket_quotes(self, symbols: list[str]):
+        self.premarket_calls.append(list(symbols))
+        found = {}
+        for symbol in symbols:
+            if symbol in self.prices:
+                found[symbol] = (self.prices[symbol], self.previous_closes.get(symbol))
+        return found
+
     def daily_closes(self, symbols: list[str], count: int):
+        self.bar_calls.append(list(symbols))
         return {symbol: list(self.closes.get(symbol, []))[-count:] for symbol in symbols}
 
     def place(self, account_id: str, intent: OrderIntent) -> Placement:

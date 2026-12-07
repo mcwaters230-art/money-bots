@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from swing_bot.calendar import NY
 from swing_bot.models import Account, OrderIntent, Placement, Position, WorkingOrder
@@ -11,6 +12,20 @@ from swing_bot.models import Account, OrderIntent, Placement, Position, WorkingO
 US_REGION = "us"
 US_ENDPOINT = "api.webull.com"
 OPEN_STATUSES = frozenset({"PENDING", "SUBMITTED", "PARTIAL_FILLED"})
+# Production quotas from developer.webull.com/apis/docs/rate-limits/.
+# Each gap stays under the quota so one retry still fits in the window.
+INTERVALS = {
+    "accounts": 3.1,  # 10/30s
+    "balance": 1.1,  # 2/2s
+    "positions": 1.1,  # 2/2s
+    "open_orders": 1.1,  # 2/2s
+    "order": 1.1,  # 2/2s
+    "quotes": 0.21,  # snapshot 300/60s
+    "bars": 0.21,  # historical bars 300/60s
+    "place": 0.11,  # 600/60s
+    "cancel": 0.11,  # 600/60s
+}
+BACKOFF_SECONDS = (1, 2, 4)
 
 
 class BrokerError(Exception):
@@ -32,6 +47,8 @@ class Broker(Protocol):
 
     def daily_closes(self, symbols: list[str], count: int) -> dict[str, list[Decimal]]: ...
 
+    def premarket_quotes(self, symbols: list[str]) -> dict[str, tuple[Decimal, Decimal | None]]: ...
+
     def place(self, account_id: str, intent: OrderIntent) -> Placement: ...
 
     def cancel(self, account_id: str, client_order_id: str) -> None: ...
@@ -44,25 +61,31 @@ class WebullBroker:
 
     def __init__(self, app_key: str, app_secret: str) -> None:
         self._secrets = (app_key, app_secret)
+        self._gate = RateGate(time.sleep, time.monotonic)
         try:
             self._trade, self._data, self._category, self._timespan = _connect(app_key, app_secret)
         except Exception as exc:
             raise BrokerError(redact(str(exc), self._secrets)) from None
 
     def accounts(self) -> list[Account]:
-        return self._call(lambda: parse_accounts(_ok(self._trade.account_v2.get_account_list())))
+        return self._call("accounts", lambda: parse_accounts(_ok(self._trade.account_v2.get_account_list())))
 
     def balance(self, account_id: str) -> Any:
-        return self._call(lambda: _ok(self._trade.account_v2.get_account_balance(account_id)))
+        return self._call("balance", lambda: _ok(self._trade.account_v2.get_account_balance(account_id)))
 
     def positions(self, account_id: str) -> list[Position]:
-        return self._call(lambda: parse_positions(_ok(self._trade.account_v2.get_account_position(account_id))))
+        return self._call(
+            "positions",
+            lambda: parse_positions(_ok(self._trade.account_v2.get_account_position(account_id))),
+        )
 
     def open_orders(self, account_id: str) -> list[WorkingOrder]:
         def fetch() -> list[WorkingOrder]:
             found: list[WorkingOrder] = []
             page_key: str | None = None
-            for _ in range(5):
+            for page_number in range(5):
+                if page_number:
+                    self._gate.wait("open_orders")
                 response = self._trade.order_v3.list_order_open(account_id, pagination_key=page_key)
                 page, page_key = parse_order_page(_ok(response))
                 found.extend(page)
@@ -70,15 +93,32 @@ class WebullBroker:
                     break
             return [item for item in found if item.status in OPEN_STATUSES]
 
-        return self._call(fetch)
+        return self._call("open_orders", fetch)
 
     def quotes(self, symbols: list[str]) -> dict[str, Decimal]:
         if not symbols:
             return {}
         return self._call(
+            "quotes",
             lambda: parse_quotes(
                 _ok(self._data.market_data.get_snapshot(symbols, self._category.US_STOCK.name))
-            )
+            ),
+        )
+
+    def premarket_quotes(self, symbols: list[str]) -> dict[str, tuple[Decimal, Decimal | None]]:
+        if not symbols:
+            return {}
+        return self._call(
+            "quotes",
+            lambda: parse_premarket(
+                _ok(
+                    self._data.market_data.get_snapshot(
+                        symbols,
+                        self._category.US_STOCK.name,
+                        extend_hour_required=True,
+                    )
+                )
+            ),
         )
 
     def daily_closes(self, symbols: list[str], count: int) -> dict[str, list[Decimal]]:
@@ -100,18 +140,19 @@ class WebullBroker:
                 closes[symbol] = done[-count:]
             return closes
 
-        return self._call(fetch)
+        return self._call("bars", fetch)
 
     def place(self, account_id: str, intent: OrderIntent) -> Placement:
         return self._call(
+            "place",
             lambda: parse_placement(
                 _ok(self._trade.order_v3.place_order(account_id, [order_payload(intent)])),
                 intent.client_order_id,
-            )
+            ),
         )
 
     def cancel(self, account_id: str, client_order_id: str) -> None:
-        self._call(lambda: _ok(self._trade.order_v3.cancel_order(account_id, client_order_id)))
+        self._call("cancel", lambda: _ok(self._trade.order_v3.cancel_order(account_id, client_order_id)))
 
     def order(self, account_id: str, client_order_id: str) -> WorkingOrder | None:
         def fetch() -> WorkingOrder | None:
@@ -122,15 +163,10 @@ class WebullBroker:
                     return item
             return page[0] if page else None
 
-        return self._call(fetch)
+        return self._call("order", fetch)
 
-    def _call(self, fn):
-        try:
-            return fn()
-        except BrokerError as exc:
-            raise BrokerError(redact(str(exc), self._secrets)) from None
-        except Exception as exc:
-            raise BrokerError(redact(str(exc), self._secrets)) from None
+    def _call(self, bucket: str, fn: Callable[[], Any]) -> Any:
+        return limited_call(fn, bucket=bucket, gate=self._gate, secrets=self._secrets)
 
 
 def order_payload(intent: OrderIntent) -> dict[str, str]:
@@ -230,6 +266,39 @@ def parse_order_page(payload: Any) -> tuple[list[WorkingOrder], str | None]:
     return orders, page_key
 
 
+class RateGate:
+    def __init__(self, sleep: Callable[[float], None], clock: Callable[[], float]) -> None:
+        self.sleep = sleep
+        self.clock = clock
+        self._next: dict[str, float] = {}
+
+    def wait(self, bucket: str) -> None:
+        now = self.clock()
+        delay = self._next.get(bucket, 0.0) - now
+        if delay > 0:
+            self.sleep(delay)
+            now = self.clock()
+        self._next[bucket] = now + INTERVALS[bucket]
+
+
+def limited_call(fn: Callable[[], Any], *, bucket: str, gate: RateGate, secrets: tuple[str, ...] = ()) -> Any:
+    for attempt in range(len(BACKOFF_SECONDS) + 1):
+        gate.wait(bucket)
+        try:
+            return fn()
+        except Exception as exc:
+            message = redact(str(exc), secrets)
+            if is_rate_limit(message) and attempt < len(BACKOFF_SECONDS):
+                gate.sleep(BACKOFF_SECONDS[attempt])
+                continue
+            raise BrokerError(message) from None
+
+
+def is_rate_limit(message: str) -> bool:
+    text = message.upper()
+    return "429" in text or "TOO_MANY_REQUESTS" in text
+
+
 def parse_quotes(payload: Any) -> dict[str, Decimal]:
     quotes: dict[str, Decimal] = {}
     for row in _rows(payload, ("result", "data", "snapshots")):
@@ -238,6 +307,54 @@ def parse_quotes(payload: Any) -> dict[str, Decimal]:
         if symbol and price not in (None, ""):
             quotes[symbol] = Decimal(str(price))
     return quotes
+
+
+def parse_premarket(payload: Any) -> dict[str, tuple[Decimal, Decimal | None]]:
+    quotes: dict[str, tuple[Decimal, Decimal | None]] = {}
+    for row in _rows(payload, ("result", "data", "snapshots")):
+        symbol = str(row.get("symbol") or "").upper()
+        price = _first_number(row, ("pre_market_price", "ext_price", "price"))
+        if not symbol or price is None:
+            continue
+        previous = row.get("pre_close")
+        quotes[symbol] = (
+            price,
+            Decimal(str(previous)) if previous not in (None, "") else None,
+        )
+    return quotes
+
+
+def net_liquidation(payload: Any) -> Decimal | None:
+    row = payload
+    if isinstance(payload, dict):
+        for key in ("data", "balance", "account"):
+            if isinstance(payload.get(key), dict):
+                row = payload[key]
+                break
+    if not isinstance(row, dict):
+        return None
+    value = _first_number(
+        row,
+        ("total_net_liquidation_value", "net_liquidation_value", "net_liquidation"),
+    )
+    if value is not None:
+        return value
+    assets = row.get("account_currency_assets")
+    if isinstance(assets, list):
+        for item in assets:
+            if isinstance(item, dict):
+                nested = _first_number(item, ("net_liquidation_value", "total_net_liquidation_value"))
+                if nested is not None:
+                    return nested
+    return None
+
+
+def _first_number(row: dict[str, Any], keys: tuple[str, ...]) -> Decimal | None:
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return Decimal(str(value))
+    return None
 
 
 def parse_bars(payload: Any) -> dict[str, list[tuple[date | None, Decimal]]]:
@@ -288,6 +405,7 @@ def balance_summary(payload: Any) -> str:
         "buying_power",
         "cash_balance",
         "total_cash",
+        "total_net_liquidation_value",
         "net_liquidation",
         "total_asset",
         "total_market_value",

@@ -51,7 +51,7 @@ def screen_signal(raw: dict, config: Config) -> Accepted | str:
     if side != "buy":
         return side or "not a buy"
     ticker = str(raw["ticker"]).strip().upper()
-    if ticker not in config.allowed_tickers:
+    if ticker not in config.allowed_tickers and ticker not in config.sell_only_tickers:
         return "ticker not allowed"
     source = str(raw["source"]).strip()
     if not source:

@@ -4,9 +4,10 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from swing_bot.broker import Broker, BrokerError
-from swing_bot.calendar import as_ny, calendar_gap, in_session, is_trading_day
+from swing_bot.broker import Broker, BrokerError, is_rate_limit, net_liquidation
+from swing_bot.calendar import as_ny, calendar_gap, in_session, is_trading_day, next_delay_seconds, plan
 from swing_bot.config import Config, Paths
+from swing_bot.goal import goal_text
 from swing_bot.journal import (
     append_jsonl,
     cycle_lock,
@@ -47,6 +48,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
     day = ny.date()
     if not in_session(now):
         if is_trading_day(day) and ny.timetz().replace(tzinfo=None) >= _close(day):
+            _capture_goal(config, broker, paths, state, now)
             _summary(config, broker, paths, state, now, day)
         elif not is_trading_day(day):
             gap = calendar_gap(day)
@@ -62,18 +64,19 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
         account_id = _account_id(broker)
         positions = broker.positions(account_id)
         working = broker.open_orders(account_id)
-        symbols = _symbols(config, positions)
-        prices = broker.quotes(symbols)
-        closes = broker.daily_closes(symbols, config.strategy.sma_slow)
+        prices = broker.quotes(_market_symbols(config))
+        closes = broker.daily_closes(list(config.allowed_tickers), config.strategy.sma_slow)
     except BrokerError as exc:
         _event(paths, now, {"event": "broker_error", "error": str(exc)})
         save_state(paths.state_path, state)
+        if is_rate_limit(str(exc)):
+            return
         raise
 
     _reconcile(config, broker, paths, state, now, account_id, positions)
     positions = broker.positions(account_id)
     working = broker.open_orders(account_id)
-    _remember_opens(state, positions, day)
+    _sync_ledger(state, positions, set(config.allowed_tickers))
     _exits(config, broker, paths, state, now, day, account_id, positions, working, prices)
     positions = broker.positions(account_id)
     working = broker.open_orders(account_id)
@@ -85,6 +88,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
         _strategy_entries(
             config, broker, paths, state, now, day, account_id, positions, working, prices, closes
         )
+    _capture_goal(config, broker, paths, state, now)
     save_state(paths.state_path, state)
 
 
@@ -95,10 +99,8 @@ def _account_id(broker: Broker) -> str:
     return accounts[0].account_id
 
 
-def _symbols(config: Config, positions: list[Position]) -> list[str]:
-    names = set(config.allowed_tickers)
-    names.update(position.symbol for position in positions if position.quantity != 0)
-    return sorted(names)
+def _market_symbols(config: Config) -> list[str]:
+    return sorted(set(config.allowed_tickers) | set(config.sell_only_tickers))
 
 
 def _close(day):
@@ -148,23 +150,40 @@ def _reconcile(config, broker, paths, state, now, account_id, positions) -> None
 def _exits(config, broker, paths, state, now, day, account_id, positions, working, prices) -> None:
     sells = {order.symbol for order in working if order.side == OPEN_SELL}
     done = set(state["exit_done"].get(day.isoformat(), []))
+    allowed = set(config.allowed_tickers)
+    sell_only = set(config.sell_only_tickers)
+    owned = set(state["opened"])
     for position in positions:
         if position.quantity <= 0 or position.instrument not in {"", "EQUITY", "STOCK"}:
             continue
         if position.symbol in sells or position.symbol in done:
             continue
         price = prices.get(position.symbol, position.last_price)
-        opened = state["opened"].get(position.symbol)
-        if not opened:
+        if position.symbol in sell_only:
+            reason = exit_reason(
+                price,
+                position.cost_price,
+                day,
+                day,
+                config.take_profit_pct,
+                config.strategy,
+            )
+            if reason == "max_hold":
+                reason = None
+        elif position.symbol in allowed and position.symbol in owned:
+            opened = state["opened"].get(position.symbol)
+            if not opened:
+                continue
+            reason = exit_reason(
+                price,
+                position.cost_price,
+                _parse_day(opened),
+                day,
+                config.take_profit_pct,
+                config.strategy,
+            )
+        else:
             continue
-        reason = exit_reason(
-            price,
-            position.cost_price,
-            _parse_day(opened),
-            day,
-            config.take_profit_pct,
-            config.strategy,
-        )
         if reason is None:
             continue
         _submit(
@@ -201,8 +220,12 @@ def _apply_halt(config, broker, paths, state, now, day, account_id, positions, w
     if not marker.is_file():
         write_marker(marker, f"pnl {money(pnl)}\n")
         _event(paths, now, {"event": "halt", "pnl": money(pnl), "date": day.isoformat()})
+    ours = set(state["pending"])
+    allowed = set(config.allowed_tickers)
     for order in working:
         if order.side != OPEN_BUY or order.client_order_id in state["cancels"]:
+            continue
+        if order.client_order_id not in ours or order.symbol not in allowed:
             continue
         if config.live_trading:
             try:
@@ -242,6 +265,14 @@ def _inbox(config, broker, paths, state, now, day, account_id, positions, workin
             )
             continue
         source, ticker = screened.source, screened.ticker
+        if ticker in config.sell_only_tickers:
+            move_signal(path, paths.rejected)
+            _event(
+                paths,
+                now,
+                {"event": "signal", "file": path.name, "ticker": ticker, "result": "rejected", "reason": "sell only"},
+            )
+            continue
         reason = _entry_block(config, state, day, positions, working, ticker, prices.get(ticker), halted)
         if reason is not None:
             move_signal(path, paths.rejected)
@@ -364,22 +395,33 @@ def _strategy_entries(
 def _entry_block(config, state, day, positions, working, ticker, price, halted: bool) -> str | None:
     if halted:
         return "daily loss halt"
+    if ticker in config.sell_only_tickers:
+        return "sell only"
     if price is None:
         return "no quote"
     if ticker in set(state["entries"].get(day.isoformat(), [])):
         return "already entered today"
-    if any(position.symbol == ticker and position.quantity > 0 for position in positions):
+    if ticker in state["opened"]:
         return "already in position"
-    if any(order.symbol == ticker and order.side == OPEN_BUY for order in working):
+    if any(position.symbol == ticker and position.quantity > 0 for position in positions):
+        return "already held"
+    ours = set(state["pending"]) | {"planned"}
+    if any(order.symbol == ticker and order.side == OPEN_BUY and order.client_order_id in ours for order in working):
         return "entry order working"
-    if _slots(positions, working) >= config.max_open_positions:
+    if _slots(state, positions, working, set(config.allowed_tickers)) >= config.max_open_positions:
         return "max open positions"
     return None
 
 
-def _slots(positions: list[Position], working: list[WorkingOrder]) -> int:
-    held = {position.symbol for position in positions if position.quantity != 0}
-    buys = {order.symbol for order in working if order.side == OPEN_BUY}
+def _slots(state, positions: list[Position], working: list[WorkingOrder], allowed: set[str]) -> int:
+    owned = {symbol for symbol in state["opened"] if symbol in allowed}
+    held = {position.symbol for position in positions if position.quantity > 0 and position.symbol in owned}
+    ours = set(state["pending"]) | {"planned"}
+    buys = {
+        order.symbol
+        for order in working
+        if order.side == OPEN_BUY and order.symbol in allowed and order.client_order_id in ours
+    }
     return len(held | buys)
 
 
@@ -558,36 +600,208 @@ def _summary(config, broker, paths, state, now, day) -> None:
         positions = [item for item in broker.positions(account_id) if item.quantity != 0]
     except BrokerError as exc:
         _event(paths, now, {"event": "broker_error", "error": str(exc)})
+        if is_rate_limit(str(exc)):
+            return
         raise
+    owned = set(state.get("opened") or {})
+    sell_only = set(config.sell_only_tickers)
+    managed = [item for item in positions if item.symbol in owned or item.symbol in sell_only]
     pnl = _day_pnl(state, day, positions)
     halted = halt_path(paths.logs, day).is_file()
     trades = int(state["trade_counts"].get(day.isoformat(), 0))
     text = (
-        f"EOD trades={trades} pnl={money(pnl)} open={len(positions)} "
+        f"EOD trades={trades} pnl={money(pnl)} open={len(managed)} "
         f"halt={'yes' if halted else 'no'}"
     )
     append_jsonl(paths.notify_log, {"text": text})
+    notice = _goal_notice(config, broker, paths, state, now, day)
+    if notice:
+        append_jsonl(paths.notify_log, {"text": notice})
     write_marker(marker, text + "\n")
     _event(paths, now, {"event": "eod", "text": text})
 
 
 def _day_pnl(state, day, positions: list[Position]) -> Decimal:
     realized = dec(state["realized"].get(day.isoformat()))
+    owned = set(state.get("opened") or {})
     unrealized = sum(
-        (position.unrealized_pnl for position in positions if position.quantity != 0),
+        (
+            position.unrealized_pnl
+            for position in positions
+            if position.quantity != 0 and position.symbol in owned
+        ),
         Decimal("0"),
     )
     return realized + unrealized
 
 
-def _remember_opens(state, positions, day) -> None:
+def _sync_ledger(state, positions, allowed: set[str]) -> None:
     held = {position.symbol for position in positions if position.quantity > 0}
+    pending_buys = {
+        str(meta.get("symbol"))
+        for meta in state["pending"].values()
+        if isinstance(meta, dict) and str(meta.get("side", "")).upper() == "BUY"
+    }
     for symbol in list(state["opened"]):
-        if symbol not in held:
+        if symbol not in allowed or (symbol not in held and symbol not in pending_buys):
             state["opened"].pop(symbol, None)
-    for position in positions:
-        if position.quantity > 0 and position.symbol not in state["opened"]:
-            state["opened"][position.symbol] = day.isoformat()
+
+
+def _capture_goal(config, broker, paths, state, now) -> None:
+    if config.goal is None or state.get("goal_start_equity"):
+        return
+    try:
+        value = net_liquidation(broker.balance(_account_id(broker)))
+    except BrokerError as exc:
+        _event(paths, now, {"event": "broker_error", "error": str(exc)})
+        return
+    if value is not None:
+        state["goal_start_equity"] = money(value)
+
+
+def _goal_notice(config, broker, paths, state, now, day) -> str | None:
+    if config.goal is None or not state.get("goal_start_equity"):
+        return None
+    try:
+        current = net_liquidation(broker.balance(_account_id(broker)))
+    except BrokerError as exc:
+        _event(paths, now, {"event": "broker_error", "error": str(exc)})
+        return None
+    if current is None:
+        return None
+    return goal_text(
+        current,
+        dec(state["goal_start_equity"]),
+        config.goal.target_equity,
+        day,
+        config.goal.target_date,
+    )
+
+
+def run_premarket(config: Config, broker: Broker, paths: Paths, now: datetime) -> None:
+    """Log the pre-market gap and read the inbox. This function does not place orders."""
+    paths.logs.mkdir(parents=True, exist_ok=True)
+    _event(paths, now, {"event": "premarket_wake"})
+    symbols = _market_symbols(config)
+    try:
+        snaps = broker.premarket_quotes(symbols)
+    except BrokerError as exc:
+        _event(paths, now, {"event": "broker_error", "error": str(exc)})
+        return
+    for symbol in symbols:
+        quote = snaps.get(symbol)
+        if quote is None or quote[1] is None or quote[1] == 0:
+            _event(paths, now, {"event": "premarket", "symbol": symbol, "reason": "no previous close"})
+            continue
+        price, previous = quote
+        gap = ((price - previous) / previous * Decimal("100")).quantize(Decimal("0.01"))
+        _event(
+            paths,
+            now,
+            {
+                "event": "premarket",
+                "symbol": symbol,
+                "previous_close": money(previous),
+                "price": money(price),
+                "gap_pct": str(gap),
+            },
+        )
+    _scan_inbox(config, paths, now)
+
+
+def _scan_inbox(config: Config, paths: Paths, now: datetime) -> None:
+    paths.inbox.mkdir(parents=True, exist_ok=True)
+    for path in sorted(paths.inbox.glob("*.json")):
+        loaded = load_signal(path)
+        if isinstance(loaded, str):
+            move_signal(path, paths.rejected)
+            _event(paths, now, {"event": "signal", "file": path.name, "result": "rejected", "reason": loaded})
+            continue
+        screened = screen_signal(loaded, config)
+        if isinstance(screened, str):
+            move_signal(path, paths.rejected)
+            _event(paths, now, {"event": "signal", "file": path.name, "result": "rejected", "reason": screened})
+            continue
+        ticker = screened.ticker
+        if ticker in config.sell_only_tickers:
+            move_signal(path, paths.rejected)
+            _event(
+                paths,
+                now,
+                {"event": "signal", "file": path.name, "ticker": ticker, "result": "rejected", "reason": "sell only"},
+            )
+            continue
+        if screened.source not in config.approved_signal_sources:
+            move_signal(path, paths.processed)
+            _event(
+                paths,
+                now,
+                {
+                    "event": "signal",
+                    "file": path.name,
+                    "ticker": ticker,
+                    "result": "processed",
+                    "reason": "source not approved",
+                },
+            )
+            continue
+        _event(
+            paths,
+            now,
+            {
+                "event": "signal",
+                "file": path.name,
+                "ticker": ticker,
+                "result": "held",
+                "reason": "held until the open",
+            },
+        )
+
+
+def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, max_loops: int | None = None) -> None:
+    """Stay up. Trade only from 09:30 to the cash close. Sleep from the close to 09:00."""
+    loops = 0
+    announced: set[str] = set()
+    while max_loops is None or loops < max_loops:
+        loops += 1
+        now = clock()
+        action, wake = plan(now)
+        ny_day = as_ny(now).date()
+        if action == "premarket":
+            try:
+                run_premarket(config, broker, paths, now)
+            except BrokerError as exc:
+                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+            sleep(_wait_seconds(clock, wake))
+            continue
+        if action == "session":
+            try:
+                run_cycle(config, broker, paths, now)
+            except BrokerError as exc:
+                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+            sleep(next_delay_seconds(clock(), config.strategy.check_interval_minutes))
+            continue
+        if action == "after_close":
+            try:
+                run_cycle(config, broker, paths, now)
+            except BrokerError as exc:
+                _event(paths, now, {"event": "broker_error", "error": str(exc)})
+        key = f"{ny_day.isoformat()}:{action}"
+        if key not in announced and (action == "after_close" or not is_trading_day(ny_day)):
+            announced.add(key)
+            _event(
+                paths,
+                now,
+                {"event": "market_closed_sleep", "until": wake.isoformat(), "reason": action},
+            )
+        sleep(_wait_seconds(clock, wake))
+
+
+def _wait_seconds(clock, wake: datetime) -> float:
+    now = clock()
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=wake.tzinfo)
+    return max(1.0, (wake - now).total_seconds())
 
 
 def _note_seen(state, day, ticker: str) -> None:
