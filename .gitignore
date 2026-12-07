@@ -15,6 +15,14 @@ venv/
 
 # Signal drops from later bots.
 signals/inbox/*.json
+signals/processed/*
+!signals/processed/.gitkeep
+signals/rejected/*
+!signals/rejected/.gitkeep
+
+# The Webull SDK writes these if its own logger is left on.
+webull_trade_sdk.log*
+webull_data_sdk.log*
 
 # If a command is run with a different data directory, still ignore these names.
 inbox.jsonl

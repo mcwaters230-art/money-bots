@@ -22,3 +22,29 @@ On Viper's machine, not on PythonAnywhere:
 BRIDGE_URL=https://YOURUSERNAME.pythonanywhere.com OUTBOX_TOKEN=... \
   python -m pythonanywhere_bot.poll_outbox
 ```
+
+## Swing bot
+
+`swing_bot/` trades a long-only US equity book on Webull. It runs on the Linux box from the repo root.
+
+The hard limits in `swing_bot/config.yaml` are clamped in code. A higher number in that file does not raise the cap. `live_trading` stays false until you set it to true. An empty `approved_signal_sources` list validates signals and does not send orders. The SMA block is marked `DEFAULTS PENDING OWNER CONFIRMATION`. A built-in entry buys when price is above the 50-day average and within 1 percent of the 20-day average, once per ticker each day. It trades only after you add its source, `swing_sma`, to `approved_signal_sources`.
+
+```bash
+pip install -r swing_bot/requirements.txt
+export WEBULL_APP_KEY=...
+export WEBULL_APP_SECRET=...
+python -m swing_bot check
+python -m swing_bot once
+python -m swing_bot run
+```
+
+`check` reads the account list and balance, prints one non-secret line, and exits non-zero with Webull's error text when the call fails. `once` runs one cycle. `run` repeats during the regular NYSE session. The holiday table covers 2026 through 2028. After that the session stays closed until the table is extended.
+
+Drop a signal JSON file in `signals/inbox/`. The bot moves it to `signals/processed/` or `signals/rejected/` and appends the reason to `logs/swing_bot.log`. Orders go to `logs/orders.jsonl`. Filled trades and the end-of-day line go to `logs/notify_outbox.jsonl`.
+
+Tests use a fake broker:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
