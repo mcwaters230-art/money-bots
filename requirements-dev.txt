@@ -1,2 +1,3 @@
 -r requirements.txt
+-r swing_bot/requirements.txt
 pytest==8.4.2
