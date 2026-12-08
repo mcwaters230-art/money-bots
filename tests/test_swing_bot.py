@@ -774,7 +774,7 @@ def test_scheduler_uses_the_nyse_clock(tmp_path: Path) -> None:
     events = [row["event"] for row in _read(tmp_path / "logs" / "swing_bot.log")]
     assert "premarket_wake" in events
     assert "premarket" in events
-    assert slept == [25 * 60]
+    assert slept == [60]
 
     weekend = tmp_path / "weekend"
     run_forever(
@@ -787,6 +787,43 @@ def test_scheduler_uses_the_nyse_clock(tmp_path: Path) -> None:
     )
     weekend_events = [row["event"] for row in _read(weekend / "logs" / "swing_bot.log")]
     assert weekend_events == ["market_closed_sleep"]
+
+
+def test_pause_during_overnight_sleep_still_catches_the_open(tmp_path: Path) -> None:
+    from swing_bot.cycle import run_forever
+
+    now = datetime(2026, 12, 8, 8, 0, tzinfo=NY)
+    jumped = False
+
+    def clock() -> datetime:
+        return now
+
+    def sleep(seconds: float) -> None:
+        nonlocal now, jumped
+        assert seconds <= 60
+        if not jumped:
+            now += timedelta(hours=2)
+            jumped = True
+        else:
+            now += timedelta(seconds=seconds)
+
+    broker = FakeBroker()
+    for symbol in ("NVDA", "AAPL", "RTX", "LMT", "GNW"):
+        broker.prices[symbol] = Decimal("10")
+        broker.previous_closes[symbol] = Decimal("9.50")
+    run_forever(
+        make_config(live_trading=True, sell_only_tickers=("GNW",)),
+        broker,
+        Paths(tmp_path),
+        clock=clock,
+        sleep=sleep,
+        max_loops=3,
+    )
+    events = [row["event"] for row in _read(tmp_path / "logs" / "swing_bot.log")]
+    assert events.count("premarket_wake") == 1
+    assert broker.premarket_calls
+    assert broker.quote_calls
+    assert now >= datetime(2026, 12, 8, 10, 0, tzinfo=NY)
 
 
 def test_redact_and_balance_summary() -> None:

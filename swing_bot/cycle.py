@@ -1,11 +1,20 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from swing_bot.broker import Broker, BrokerError, is_rate_limit, net_liquidation
-from swing_bot.calendar import as_ny, calendar_gap, in_session, is_trading_day, next_delay_seconds, plan
+from swing_bot.calendar import (
+    PREMARKET,
+    as_ny,
+    calendar_gap,
+    close_time,
+    in_session,
+    is_trading_day,
+    next_delay_seconds,
+    plan,
+)
 from swing_bot.config import Config, Paths
 from swing_bot.goal import goal_text
 from swing_bot.journal import (
@@ -774,33 +783,42 @@ def _scan_inbox(config: Config, paths: Paths, now: datetime) -> None:
 
 
 def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, max_loops: int | None = None) -> None:
-    """Stay up. Trade only from 09:30 to the cash close. Sleep from the close to 09:00."""
+    """Stay up. Trade only from 09:30 to the cash close. Sleep from the close to 09:00.
+
+    Sleeps are at most 60s. After each chunk the loop reads the wall clock again,
+    so a suspended host cannot skip the open by finishing one long sleep late.
+    """
     loops = 0
     announced: set[str] = set()
+    premarket_ran: set[date] = set()
     while max_loops is None or loops < max_loops:
         loops += 1
         now = clock()
-        action, wake = plan(now)
-        ny_day = as_ny(now).date()
-        if action == "premarket":
+        ny = as_ny(now)
+        if _premarket_due(ny, premarket_ran):
             _keep_going(paths, now, lambda: run_premarket(config, broker, paths, now))
-            sleep(_wait_seconds(clock, wake))
-            continue
+            premarket_ran.add(ny.date())
+            now = clock()
+        action, wake = plan(now)
         if action == "session":
             _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
-            sleep(next_delay_seconds(clock(), config.strategy.check_interval_minutes))
+            _sleep_until(
+                clock,
+                sleep,
+                _ahead(clock(), next_delay_seconds(clock(), config.strategy.check_interval_minutes)),
+            )
             continue
         if action == "after_close":
             _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
-        key = f"{ny_day.isoformat()}:{action}"
-        if key not in announced and (action == "after_close" or not is_trading_day(ny_day)):
+        key = f"{ny.date().isoformat()}:{action}"
+        if key not in announced and (action == "after_close" or not is_trading_day(ny.date())):
             announced.add(key)
             _event(
                 paths,
                 now,
                 {"event": "market_closed_sleep", "until": wake.isoformat(), "reason": action},
             )
-        sleep(_wait_seconds(clock, wake))
+        _sleep_until(clock, sleep, wake)
 
 
 def _keep_going(paths: Paths, now: datetime, step) -> None:
@@ -810,11 +828,35 @@ def _keep_going(paths: Paths, now: datetime, step) -> None:
         _event(paths, now, {"event": "broker_error", "error": f"{exc.__class__.__name__}: {exc}"})
 
 
-def _wait_seconds(clock, wake: datetime) -> float:
-    now = clock()
+def _premarket_due(ny: datetime, ran: set[date]) -> bool:
+    if not is_trading_day(ny.date()) or ny.date() in ran:
+        return False
+    current = ny.timetz().replace(tzinfo=None)
+    return PREMARKET <= current < close_time(ny.date())
+
+
+def _ahead(now: datetime, seconds: float) -> datetime:
     if now.tzinfo is None:
-        now = now.replace(tzinfo=wake.tzinfo)
-    return max(1.0, (wake - now).total_seconds())
+        now = now.replace(tzinfo=timezone.utc)
+    return now + timedelta(seconds=max(0.0, seconds))
+
+
+def _sleep_until(clock, sleep, wake: datetime) -> None:
+    """Sleep until ``wake`` in pieces of at most 60s, then trust the wall clock."""
+    while True:
+        now = clock()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=wake.tzinfo)
+        remaining = (wake - now).total_seconds()
+        if remaining <= 0:
+            return
+        before = now
+        sleep(min(60.0, remaining))
+        after = clock()
+        if after.tzinfo is None:
+            after = after.replace(tzinfo=wake.tzinfo)
+        if after <= before or after >= wake:
+            return
 
 
 def _note_seen(state, day, ticker: str) -> None:
