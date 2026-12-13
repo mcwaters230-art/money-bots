@@ -14,27 +14,30 @@ CONFIG_PATH = PACKAGE_DIR / "config.yaml"
 CEILING_DOLLARS = Decimal("50")
 CEILING_POSITIONS = 3
 CEILING_DAILY_LOSS = Decimal("50")
-CEILING_TAKE_PROFIT = Decimal("3")
-CEILING_TICKERS = frozenset({"NVDA", "AAPL", "RTX", "LMT"})
+CEILING_TAKE_PROFIT = Decimal("6")
+CEILING_TICKERS = frozenset({"SPY", "NVDA", "AAPL", "RTX", "LMT"})
 
 
 @dataclass(frozen=True)
 class Strategy:
-    sma_slow: int
-    sma_fast: int
-    pullback_pct: Decimal
-    stop_loss_pct: Decimal
-    max_hold_days: int
+    ema_period: int
+    bar_minutes: int
     check_interval_minutes: int
     source: str
+    stop_loss_pct: Decimal | None = None
+    max_hold_days: int | None = None
 
     def __post_init__(self) -> None:
-        if self.sma_slow < 2 or self.sma_fast < 2 or self.sma_fast > self.sma_slow:
-            raise ValueError("strategy SMA windows are invalid")
-        if self.pullback_pct < 0 or self.stop_loss_pct <= 0:
-            raise ValueError("strategy percents are invalid")
-        if self.max_hold_days < 1 or self.check_interval_minutes < 1:
-            raise ValueError("strategy days and interval must be at least 1")
+        if self.ema_period < 2:
+            raise ValueError("strategy EMA period is invalid")
+        if self.bar_minutes < 1 or self.check_interval_minutes < 1:
+            raise ValueError("strategy bar size and interval must be at least 1")
+        if self.bar_minutes != self.check_interval_minutes:
+            raise ValueError("strategy check interval must match the bar size")
+        if self.stop_loss_pct is not None and self.stop_loss_pct <= 0:
+            raise ValueError("strategy stop percent is invalid")
+        if self.max_hold_days is not None and self.max_hold_days < 1:
+            raise ValueError("strategy max hold days must be at least 1")
         if not self.source.strip():
             raise ValueError("strategy source is empty")
 
@@ -144,13 +147,12 @@ def load_config(path: Path | None = None) -> Config:
     if not isinstance(tickers, list) or not isinstance(sources, list):
         raise ValueError("allowed_tickers and approved_signal_sources must be lists")
     strategy = Strategy(
-        sma_slow=int(strategy_raw["sma_slow"]),
-        sma_fast=int(strategy_raw["sma_fast"]),
-        pullback_pct=Decimal(str(strategy_raw["pullback_pct"])),
-        stop_loss_pct=Decimal(str(strategy_raw["stop_loss_pct"])),
-        max_hold_days=int(strategy_raw["max_hold_days"]),
+        ema_period=int(strategy_raw["ema_period"]),
+        bar_minutes=int(strategy_raw["bar_minutes"]),
         check_interval_minutes=int(strategy_raw["check_interval_minutes"]),
         source=str(strategy_raw["source"]).strip(),
+        stop_loss_pct=_optional_decimal(strategy_raw, "stop_loss_pct"),
+        max_hold_days=_optional_int(strategy_raw, "max_hold_days"),
     )
     return Config(
         max_dollars_per_trade=Decimal(str(raw["max_dollars_per_trade"])),
@@ -179,6 +181,18 @@ def _goal(raw: object) -> Goal | None:
         start_date=date.fromisoformat(str(raw["start_date"])),
         target_date=date.fromisoformat(str(raw["target_date"])),
     )
+
+
+def _optional_decimal(raw: dict, key: str) -> Decimal | None:
+    if key not in raw or raw[key] is None:
+        return None
+    return Decimal(str(raw[key]))
+
+
+def _optional_int(raw: dict, key: str) -> int | None:
+    if key not in raw or raw[key] is None:
+        return None
+    return int(raw[key])
 
 
 def _clamp_money(value: Decimal, ceiling: Decimal) -> Decimal:

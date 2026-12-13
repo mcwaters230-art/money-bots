@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -99,13 +100,15 @@ def sessions_held(entry: date, today: date) -> int:
 
 
 PREMARKET = time(9, 0)
+# Wake a few seconds after each 3-minute boundary so the candle is closed.
+BAR_CLOSE_LAG_SECONDS = 8
 
 
 def plan(now: datetime) -> tuple[str, datetime]:
     """What `run` should do now, and when it should wake if it is not in the session.
 
-    The session wake time is the cash close. The loop itself sleeps one
-    check interval at a time until that close.
+    The session wake time is the cash close. The loop itself sleeps until
+    just after the next 3-minute bar close, in chunks of at most 60s.
     """
     ny = as_ny(now)
     day = ny.date()
@@ -131,6 +134,27 @@ def _next_premarket(ny: datetime) -> datetime:
                 return start
         day += timedelta(days=1)
     return ny + timedelta(days=1)
+
+
+def session_wake(now: datetime, bar_minutes: int, lag_seconds: float = BAR_CLOSE_LAG_SECONDS) -> datetime:
+    """Next in-session wake, aligned just after a bar close. The cash close caps it.
+
+    Boundaries are 09:33, 09:36, ... ET. The wake is ``lag_seconds`` after the
+    boundary (8s, inside the 5–10s window). A wake that would land after the
+    cash close is the close itself, so the end-of-day summary still runs.
+    """
+    ny = as_ny(now)
+    open_at = datetime.combine(ny.date(), OPEN, tzinfo=NY)
+    close_at = datetime.combine(ny.date(), close_time(ny.date()), tzinfo=NY)
+    bar_seconds = max(1, bar_minutes) * 60
+    elapsed = (ny - open_at).total_seconds()
+    k = math.floor((elapsed - lag_seconds) / bar_seconds) + 1
+    if k < 1:
+        k = 1
+    wake = open_at + timedelta(seconds=k * bar_seconds + lag_seconds)
+    if wake >= close_at:
+        return close_at
+    return wake
 
 
 def next_delay_seconds(now: datetime, interval_minutes: int) -> float:

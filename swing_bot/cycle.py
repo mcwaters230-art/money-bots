@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from decimal import Decimal
 
 from swing_bot.broker import Broker, BrokerError, is_rate_limit, net_liquidation
@@ -12,8 +12,8 @@ from swing_bot.calendar import (
     close_time,
     in_session,
     is_trading_day,
-    next_delay_seconds,
     plan,
+    session_wake,
 )
 from swing_bot.config import Config, Paths
 from swing_bot.goal import goal_text
@@ -33,7 +33,7 @@ from swing_bot.journal import (
 from swing_bot.models import OrderIntent, Position, WorkingOrder
 from swing_bot.signals import load_signal, move_signal, screen_signal
 from swing_bot.sizing import size_buy
-from swing_bot.strategy import entry_setup, exit_reason
+from swing_bot.strategy import IndicatorView, evaluate, opposite_cross, price_exit
 
 OPEN_BUY = "BUY"
 OPEN_SELL = "SELL"
@@ -89,7 +89,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
         positions = broker.positions(account_id)
         working = broker.open_orders(account_id)
         prices = broker.quotes(_market_symbols(config))
-        closes = broker.daily_closes(list(config.allowed_tickers), config.strategy.sma_slow)
+        frames = broker.session_bars(list(config.allowed_tickers), now)
     except BrokerError as exc:
         _event(paths, now, {"event": "broker_error", "error": str(exc)})
         save_state(save_path, state)
@@ -97,11 +97,13 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
             return
         raise
 
+    views = _indicator_views(config, frames)
+    _log_indicators(paths, now, views)
     _reconcile(config, broker, paths, state, now, account_id, positions)
     positions = broker.positions(account_id)
     working = broker.open_orders(account_id)
     _sync_ledger(state, positions, set(config.allowed_tickers))
-    _exits(config, broker, paths, state, now, day, account_id, positions, working, prices)
+    _exits(config, broker, paths, state, now, day, account_id, positions, working, prices, views)
     positions = broker.positions(account_id)
     working = broker.open_orders(account_id)
     halted = _apply_halt(config, broker, paths, state, now, day, account_id, positions, working)
@@ -110,7 +112,7 @@ def _run_locked(config: Config, broker: Broker, paths: Paths, now: datetime) -> 
         positions = broker.positions(account_id)
         working = broker.open_orders(account_id)
         _strategy_entries(
-            config, broker, paths, state, now, day, account_id, positions, working, prices, closes
+            config, broker, paths, state, now, day, account_id, positions, working, prices, views
         )
     _capture_goal(config, broker, paths, state, now)
     save_state(save_path, state)
@@ -171,7 +173,7 @@ def _reconcile(config, broker, paths, state, now, account_id, positions) -> None
         state["pending"].pop(client_order_id, None)
 
 
-def _exits(config, broker, paths, state, now, day, account_id, positions, working, prices) -> None:
+def _exits(config, broker, paths, state, now, day, account_id, positions, working, prices, views) -> None:
     sells = {order.symbol for order in working if order.side == OPEN_SELL}
     done = set(state["exit_done"].get(day.isoformat(), []))
     allowed = set(config.allowed_tickers)
@@ -184,7 +186,7 @@ def _exits(config, broker, paths, state, now, day, account_id, positions, workin
             continue
         price = prices.get(position.symbol, position.last_price)
         if position.symbol in sell_only:
-            reason = exit_reason(
+            reason = price_exit(
                 price,
                 position.cost_price,
                 day,
@@ -198,7 +200,7 @@ def _exits(config, broker, paths, state, now, day, account_id, positions, workin
             opened = state["opened"].get(position.symbol)
             if not opened:
                 continue
-            reason = exit_reason(
+            reason = price_exit(
                 price,
                 position.cost_price,
                 _parse_day(opened),
@@ -206,6 +208,8 @@ def _exits(config, broker, paths, state, now, day, account_id, positions, workin
                 config.take_profit_pct,
                 config.strategy,
             )
+            if reason is None and opposite_cross(views.get(position.symbol)):
+                reason = "opposite_cross"
         else:
             continue
         if reason is None:
@@ -362,20 +366,21 @@ def _inbox(config, broker, paths, state, now, day, account_id, positions, workin
 
 
 def _strategy_entries(
-    config, broker, paths, state, now, day, account_id, positions, working, prices, closes
+    config, broker, paths, state, now, day, account_id, positions, working, prices, views
 ) -> None:
     source = config.strategy.source
-    seen = set(state["noted"].get(day.isoformat(), []))
     for ticker in config.allowed_tickers:
+        view = views.get(ticker)
+        if view is None or view.signal != "cross_up" or view.bar_start is None:
+            continue
+        if _acted(state, day, ticker, view.bar_start):
+            continue
         price = prices.get(ticker)
-        if price is None or not entry_setup(closes.get(ticker, []), price, config.strategy):
-            continue
-        if ticker in seen:
-            continue
-        block = _entry_block(config, state, day, positions, working, ticker, price, False)
+        block = _entry_block(
+            config, state, day, positions, working, ticker, price, False, daily_limit=False
+        )
         if block is not None:
             _event(paths, now, {"event": "strategy", "ticker": ticker, "result": "skipped", "reason": block})
-            _note_seen(state, day, ticker)
             continue
         if source not in config.approved_signal_sources:
             _event(
@@ -383,12 +388,10 @@ def _strategy_entries(
                 now,
                 {"event": "strategy", "ticker": ticker, "result": "skipped", "reason": "source not approved"},
             )
-            _note_seen(state, day, ticker)
             continue
         sized = size_buy(price, config.max_dollars_per_trade, broker.fractional_shares)
         if isinstance(sized, str):
             _event(paths, now, {"event": "strategy", "ticker": ticker, "result": "skipped", "reason": sized})
-            _note_seen(state, day, ticker)
             continue
         size = sized
         placed = _submit(
@@ -414,16 +417,19 @@ def _strategy_entries(
         if placed:
             _note_entry(state, day, ticker)
             _note_planned(working, ticker)
+            _note_acted(state, day, ticker, view.bar_start)
 
 
-def _entry_block(config, state, day, positions, working, ticker, price, halted: bool) -> str | None:
+def _entry_block(
+    config, state, day, positions, working, ticker, price, halted: bool, *, daily_limit: bool = True
+) -> str | None:
     if halted:
         return "daily loss halt"
     if ticker in config.sell_only_tickers:
         return "sell only"
     if price is None:
         return "no quote"
-    if ticker in set(state["entries"].get(day.isoformat(), [])):
+    if daily_limit and ticker in set(state["entries"].get(day.isoformat(), [])):
         return "already entered today"
     if ticker in state["opened"]:
         return "already in position"
@@ -786,7 +792,9 @@ def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, m
     """Stay up. Trade only from 09:30 to the cash close. Sleep from the close to 09:00.
 
     Sleeps are at most 60s. After each chunk the loop reads the wall clock again,
-    so a suspended host cannot skip the open by finishing one long sleep late.
+    so a suspended host cannot skip the open, or the next 3-minute bar, by
+    finishing one long sleep late. In the session the wake is about 8 seconds
+    after each 3-minute boundary.
     """
     loops = 0
     announced: set[str] = set()
@@ -802,11 +810,7 @@ def run_forever(config: Config, broker: Broker, paths: Paths, *, clock, sleep, m
         action, wake = plan(now)
         if action == "session":
             _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
-            _sleep_until(
-                clock,
-                sleep,
-                _ahead(clock(), next_delay_seconds(clock(), config.strategy.check_interval_minutes)),
-            )
+            _sleep_until(clock, sleep, session_wake(clock(), config.strategy.bar_minutes))
             continue
         if action == "after_close":
             _keep_going(paths, now, lambda: run_cycle(config, broker, paths, now))
@@ -835,12 +839,6 @@ def _premarket_due(ny: datetime, ran: set[date]) -> bool:
     return PREMARKET <= current < close_time(ny.date())
 
 
-def _ahead(now: datetime, seconds: float) -> datetime:
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
-    return now + timedelta(seconds=max(0.0, seconds))
-
-
 def _sleep_until(clock, sleep, wake: datetime) -> None:
     """Sleep until ``wake`` in pieces of at most 60s, then trust the wall clock."""
     while True:
@@ -859,12 +857,42 @@ def _sleep_until(clock, sleep, wake: datetime) -> None:
             return
 
 
-def _note_seen(state, day, ticker: str) -> None:
+def _indicator_views(config: Config, frames: dict) -> dict[str, IndicatorView]:
+    return {
+        symbol: evaluate(frames.get(symbol, []), config.strategy)
+        for symbol in config.allowed_tickers
+    }
+
+
+def _log_indicators(paths: Paths, now: datetime, views: dict[str, IndicatorView]) -> None:
+    for symbol, view in views.items():
+        _event(
+            paths,
+            now,
+            {
+                "event": "indicator",
+                "symbol": symbol,
+                "close": _ind(view.close),
+                "ema9": _ind(view.ema),
+                "vwap": _ind(view.vwap),
+                "signal": view.signal,
+                "bar": None if view.bar_start is None else as_ny(view.bar_start).isoformat(),
+            },
+        )
+
+
+def _acted(state, day, ticker: str, bar_start: datetime) -> bool:
+    token = f"{ticker}|{as_ny(bar_start).isoformat()}"
+    return token in set(state.get("acted", {}).get(day.isoformat(), []))
+
+
+def _note_acted(state, day, ticker: str, bar_start: datetime) -> None:
     key = day.isoformat()
-    current = list(state["noted"].get(key, []))
-    if ticker not in current:
-        current.append(ticker)
-    state["noted"][key] = current
+    token = f"{ticker}|{as_ny(bar_start).isoformat()}"
+    current = list(state.setdefault("acted", {}).get(key, []))
+    if token not in current:
+        current.append(token)
+    state["acted"][key] = current
 
 
 def _note_entry(state, day, ticker: str) -> None:
@@ -931,6 +959,12 @@ def _event(paths: Paths, now: datetime, row: dict) -> None:
 
 def _parse_day(value: str):
     return datetime.strptime(value, "%Y-%m-%d").date()
+
+
+def _ind(value: Decimal | None) -> str | None:
+    if value is None:
+        return None
+    return format(value.quantize(Decimal("0.000001")), "f")
 
 
 def _num(value: Decimal) -> str:

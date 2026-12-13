@@ -32,6 +32,7 @@ def empty_state() -> dict[str, Any]:
         "trade_counts": {},
         "pending": {},
         "noted": {},
+        "acted": {},
         "cancels": [],
         "goal_start_equity": None,
     }

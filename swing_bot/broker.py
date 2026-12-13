@@ -6,7 +6,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable, Protocol
 
-from swing_bot.calendar import NY
+from swing_bot.bars import Bar, aggregate_minutes, completed_session_bars, parse_ohlcv
+from swing_bot.calendar import NY, OPEN, as_ny, close_time
 from swing_bot.models import Account, OrderIntent, Placement, Position, WorkingOrder
 
 US_REGION = "us"
@@ -46,6 +47,8 @@ class Broker(Protocol):
     def quotes(self, symbols: list[str]) -> dict[str, Decimal]: ...
 
     def daily_closes(self, symbols: list[str], count: int) -> dict[str, list[Decimal]]: ...
+
+    def session_bars(self, symbols: list[str], now: datetime) -> dict[str, list[Bar]]: ...
 
     def premarket_quotes(self, symbols: list[str]) -> dict[str, tuple[Decimal, Decimal | None]]: ...
 
@@ -142,6 +145,40 @@ class WebullBroker:
 
         return self._call("bars", fetch)
 
+    def session_bars(self, symbols: list[str], now: datetime) -> dict[str, list[Bar]]:
+        """Completed 3-minute candles for today's regular session.
+
+        SDK 3.1.2 Timespan has M1 and M5, not M3. When M3 is absent the call
+        requests M1 bars from 09:30 ET and aggregates them. An in-progress
+        candle is never returned.
+        """
+        if not symbols:
+            return {}
+
+        def fetch() -> dict[str, list[Bar]]:
+            ny = as_ny(now)
+            span = intraday_timespan(self._timespan)
+            open_at = datetime.combine(ny.date(), OPEN, tzinfo=NY)
+            response = self._data.market_data.get_batch_history_bar(
+                symbols,
+                self._category.US_STOCK.name,
+                span,
+                500 if span == "M1" else 160,
+                start_time=int(open_at.timestamp() * 1000),
+            )
+            parsed = parse_ohlcv(_ok(response))
+            session_close = close_time(ny.date())
+            built: dict[str, list[Bar]] = {}
+            for symbol in symbols:
+                raw = parsed.get(symbol, [])
+                if span == "M1":
+                    built[symbol] = aggregate_minutes(raw, now, ny.date(), session_close, 3)
+                else:
+                    built[symbol] = completed_session_bars(raw, now, ny.date(), session_close, 3)
+            return built
+
+        return self._call("bars", fetch)
+
     def place(self, account_id: str, intent: OrderIntent) -> Placement:
         return self._call(
             "place",
@@ -167,6 +204,17 @@ class WebullBroker:
 
     def _call(self, bucket: str, fn: Callable[[], Any]) -> Any:
         return limited_call(fn, bucket=bucket, gate=self._gate, secrets=self._secrets)
+
+
+def intraday_timespan(timespan_type: type) -> str:
+    """Prefer a native 3-minute bar. SDK 3.1.2 has no M3, so the caller uses M1."""
+    native = getattr(timespan_type, "M3", None)
+    if native is not None:
+        return str(native.name)
+    minute = getattr(timespan_type, "M1", None)
+    if minute is None:
+        raise BrokerError("Webull timespan has neither M3 nor M1")
+    return str(minute.name)
 
 
 def order_payload(intent: OrderIntent) -> dict[str, str]:

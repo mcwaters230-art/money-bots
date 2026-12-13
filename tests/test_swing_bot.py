@@ -36,14 +36,12 @@ MONDAY = datetime(2026, 12, 7, 10, 30, tzinfo=NY)
 
 
 def test_shipped_config_keeps_the_owner_ceilings() -> None:
-    text = CONFIG_PATH.read_text(encoding="utf-8")
-    assert "DEFAULTS PENDING OWNER CONFIRMATION" in text
     config = load_config(CONFIG_PATH)
     assert config.max_dollars_per_trade == Decimal("50")
     assert config.max_open_positions == 3
     assert config.max_daily_loss == Decimal("50")
-    assert config.take_profit_pct == Decimal("3")
-    assert config.allowed_tickers == ("NVDA", "AAPL", "RTX", "LMT")
+    assert config.take_profit_pct == Decimal("6")
+    assert config.allowed_tickers == ("SPY",)
     assert config.allow_naked_short_options is False
     assert config.live_trading is False
     assert config.approved_signal_sources == ()
@@ -52,9 +50,12 @@ def test_shipped_config_keeps_the_owner_ceilings() -> None:
     assert config.goal.target_equity == Decimal("25000")
     assert config.goal.start_date.isoformat() == "2026-12-07"
     assert config.goal.target_date.isoformat() == "2027-03-07"
-    assert config.strategy.stop_loss_pct == Decimal("3")
-    assert config.strategy.max_hold_days == 10
-    assert config.strategy.check_interval_minutes == 15
+    assert config.strategy.ema_period == 9
+    assert config.strategy.bar_minutes == 3
+    assert config.strategy.check_interval_minutes == 3
+    assert config.strategy.source == "ema_vwap"
+    assert config.strategy.stop_loss_pct is None
+    assert config.strategy.max_hold_days is None
 
 
 def test_config_cannot_raise_hard_ceilings() -> None:
@@ -69,7 +70,7 @@ def test_config_cannot_raise_hard_ceilings() -> None:
     assert config.max_dollars_per_trade == CEILING_DOLLARS
     assert config.max_open_positions == 3
     assert config.max_daily_loss == Decimal("50")
-    assert config.take_profit_pct == Decimal("3")
+    assert config.take_profit_pct == Decimal("6")
     assert config.allowed_tickers == ("NVDA",)
     assert config.allow_naked_short_options is False
 
@@ -211,7 +212,7 @@ def test_rejects_option_short_and_disallowed_ticker(tmp_path: Path) -> None:
     rejected = {path.name for path in (tmp_path / "signals" / "rejected").glob("*.json")}
     assert rejected == {"option.json", "short.json", "sell.json", "other.json"}
     assert broker.placed == []
-    reasons = " ".join(row["reason"] for row in _read(tmp_path / "logs" / "swing_bot.log"))
+    reasons = " ".join(str(row.get("reason", "")) for row in _read(tmp_path / "logs" / "swing_bot.log"))
     assert "option" in reasons
     assert "short" in reasons
     assert "sell" in reasons
@@ -227,8 +228,8 @@ def test_unapproved_source_is_validated_and_not_traded(tmp_path: Path) -> None:
     assert list((tmp_path / "signals" / "processed").glob("*.json"))
     assert broker.placed == []
     assert _read(tmp_path / "logs" / "orders.jsonl") == []
-    row = _read(tmp_path / "logs" / "swing_bot.log")[0]
-    assert row["reason"] == "source not approved"
+    rows = [row for row in _read(tmp_path / "logs" / "swing_bot.log") if row.get("event") == "signal"]
+    assert rows[0]["reason"] == "source not approved"
     assert _read(tmp_path / "logs" / "notify_outbox.jsonl") == []
 
 
@@ -266,7 +267,7 @@ def test_per_trade_cap_and_one_entry_per_day(tmp_path: Path) -> None:
     intent = broker.placed[0]
     assert intent.quantity == Decimal("5")
     assert intent.quantity * intent.limit_price <= Decimal("50")
-    reasons = [row["reason"] for row in _read(tmp_path / "logs" / "swing_bot.log")]
+    reasons = [row.get("reason") for row in _read(tmp_path / "logs" / "swing_bot.log")]
     assert "already entered today" in reasons
 
 
@@ -369,13 +370,13 @@ def test_take_profit_stop_and_max_hold(tmp_path: Path) -> None:
     run_cycle(make_config(live_trading=True), broker, paths, MONDAY)
     assert broker.placed == []
 
-    broker.prices["AAPL"] = Decimal("103")
-    broker.holdings[0] = _position("AAPL", Decimal("1"), Decimal("100"), Decimal("3"))
+    broker.prices["AAPL"] = Decimal("106")
+    broker.holdings[0] = _position("AAPL", Decimal("1"), Decimal("100"), Decimal("6"))
     run_cycle(make_config(take_profit_pct=Decimal("10"), live_trading=True), broker, paths, MONDAY.replace(hour=11))
     assert broker.placed[0].side == "SELL"
     assert broker.placed[0].reason == "take_profit"
     notes = [row["text"] for row in _read(paths.notify_log)]
-    assert notes == ["FILLED SELL AAPL 1 @ 103.00 pnl 3.00"]
+    assert notes == ["FILLED SELL AAPL 1 @ 106.00 pnl 6.00"]
 
     stop_root = tmp_path / "stop"
     stop_paths = Paths(stop_root)
@@ -402,24 +403,24 @@ def test_take_profit_stop_and_max_hold(tmp_path: Path) -> None:
 
 def test_strategy_trades_only_after_its_source_is_approved(tmp_path: Path) -> None:
     broker = FakeBroker()
-    broker.prices["NVDA"] = Decimal("100.50")
-    broker.closes["NVDA"] = [Decimal("100")] * 50
+    broker.prices["NVDA"] = Decimal("110")
+    broker.bars["NVDA"] = _cross_up_bars()
     run_cycle(make_config(live_trading=True), broker, Paths(tmp_path), MONDAY)
     assert broker.placed == []
     assert "source not approved" in _reasons(tmp_path)
 
     approved = tmp_path / "approved"
     approved_broker = FakeBroker()
-    approved_broker.prices["NVDA"] = Decimal("100.50")
-    approved_broker.closes["NVDA"] = [Decimal("100")] * 50
+    approved_broker.prices["NVDA"] = Decimal("110")
+    approved_broker.bars["NVDA"] = _cross_up_bars()
     run_cycle(
-        make_config(live_trading=True, approved_signal_sources=("swing_sma",)),
+        make_config(live_trading=True, approved_signal_sources=("ema_vwap",)),
         approved_broker,
         Paths(approved),
         MONDAY,
     )
     assert len(approved_broker.placed) == 1
-    assert approved_broker.placed[0].reason == "strategy:swing_sma"
+    assert approved_broker.placed[0].reason == "strategy:ema_vwap"
     assert approved_broker.placed[0].cash_amount == Decimal("50.00")
 
 
@@ -834,13 +835,12 @@ def test_redact_and_balance_summary() -> None:
 
 def make_config(**overrides) -> Config:
     strategy = Strategy(
-        sma_slow=50,
-        sma_fast=20,
-        pullback_pct=Decimal("1"),
+        ema_period=9,
+        bar_minutes=3,
+        check_interval_minutes=3,
+        source="ema_vwap",
         stop_loss_pct=Decimal("3"),
         max_hold_days=10,
-        check_interval_minutes=15,
-        source="swing_sma",
     )
     values = {
         "max_dollars_per_trade": Decimal("50"),
@@ -887,6 +887,34 @@ def _empty() -> dict:
     return empty_state()
 
 
+def _cross_up_bars():
+    from swing_bot.bars import Bar
+
+    start = datetime(2026, 12, 7, 9, 30, tzinfo=NY)
+    bars = [
+        Bar(
+            start + timedelta(minutes=3 * index),
+            Decimal("100"),
+            Decimal("100"),
+            Decimal("100"),
+            Decimal("100"),
+            Decimal("100"),
+        )
+        for index in range(9)
+    ]
+    bars.append(
+        Bar(
+            start + timedelta(minutes=27),
+            Decimal("110"),
+            Decimal("110"),
+            Decimal("110"),
+            Decimal("110"),
+            Decimal("1"),
+        )
+    )
+    return bars
+
+
 def _read(path: Path) -> list[dict]:
     if not path.is_file():
         return []
@@ -918,6 +946,7 @@ class FakeBroker:
         self.orders: list[WorkingOrder] = []
         self.prices: dict[str, Decimal] = {}
         self.closes: dict[str, list[Decimal]] = {}
+        self.bars: dict[str, list] = {}
         self.placed: list[OrderIntent] = []
         self.cancelled: list[str] = []
         self.quote_calls: list[list[str]] = []
@@ -949,6 +978,10 @@ class FakeBroker:
             if symbol in self.prices:
                 found[symbol] = (self.prices[symbol], self.previous_closes.get(symbol))
         return found
+
+    def session_bars(self, symbols: list[str], now: datetime):
+        self.bar_calls.append(list(symbols))
+        return {symbol: list(self.bars.get(symbol, [])) for symbol in symbols}
 
     def daily_closes(self, symbols: list[str], count: int):
         self.bar_calls.append(list(symbols))
