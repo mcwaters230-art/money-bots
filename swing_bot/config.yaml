@@ -1,0 +1,26 @@
+max_dollars_per_trade: 50
+max_open_positions: 3
+max_daily_loss: 50
+take_profit_pct: 6
+allowed_tickers:
+  - SPY
+allow_naked_short_options: false
+live_trading: false
+approved_signal_sources: []
+sell_only_tickers:
+  - GNW
+
+# Informational only. No order reads this block.
+goal:
+  target_equity: 25000
+  start_date: 2026-12-07
+  target_date: 2027-03-07
+
+# 3-minute 9 EMA / session VWAP on SPY. Exits are +6% or the opposite cross.
+# stop_loss_pct and max_hold_days are omitted on purpose. The $50 daily-loss halt still applies.
+# Trades only after ema_vwap is added to approved_signal_sources.
+strategy:
+  ema_period: 9
+  bar_minutes: 3
+  check_interval_minutes: 3
+  source: ema_vwap
