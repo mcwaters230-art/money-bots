@@ -26,6 +26,7 @@ from swing_bot.config import (
     load_config,
 )
 from swing_bot.cycle import run_cycle
+from swing_bot.journal import entries_placed
 from swing_bot.journal import save_state
 from swing_bot.models import Account, OrderIntent, Placement, Position, Size, WorkingOrder
 from swing_bot.sizing import size_buy
@@ -40,6 +41,7 @@ def test_shipped_config_keeps_the_owner_ceilings() -> None:
     assert config.max_dollars_per_trade == Decimal("50")
     assert config.max_open_positions == 3
     assert config.max_daily_loss == Decimal("50")
+    assert config.max_trades_per_day == 2
     assert config.take_profit_pct == Decimal("6")
     assert config.allowed_tickers == ("SPY",)
     assert config.allow_naked_short_options is False
@@ -63,6 +65,7 @@ def test_config_cannot_raise_hard_ceilings() -> None:
         max_dollars_per_trade=Decimal("500"),
         max_open_positions=9,
         max_daily_loss=Decimal("500"),
+        max_trades_per_day=9,
         take_profit_pct=Decimal("10"),
         allowed_tickers=("NVDA", "TSLA"),
         allow_naked_short_options=True,
@@ -70,6 +73,7 @@ def test_config_cannot_raise_hard_ceilings() -> None:
     assert config.max_dollars_per_trade == CEILING_DOLLARS
     assert config.max_open_positions == 3
     assert config.max_daily_loss == Decimal("50")
+    assert config.max_trades_per_day == 2
     assert config.take_profit_pct == Decimal("6")
     assert config.allowed_tickers == ("NVDA",)
     assert config.allow_naked_short_options is False
@@ -269,6 +273,60 @@ def test_per_trade_cap_and_one_entry_per_day(tmp_path: Path) -> None:
     assert intent.quantity * intent.limit_price <= Decimal("50")
     reasons = [row.get("reason") for row in _read(tmp_path / "logs" / "swing_bot.log")]
     assert "already entered today" in reasons
+
+
+def test_max_trades_per_day_blocks_a_third_entry_and_still_allows_exits(tmp_path: Path) -> None:
+    broker = FakeBroker()
+    broker.prices.update({"NVDA": Decimal("10"), "AAPL": Decimal("10"), "RTX": Decimal("10")})
+    _signal(tmp_path, "a.json", ticker="NVDA", source="scan")
+    _signal(tmp_path, "b.json", ticker="AAPL", source="scan")
+    config = make_config(live_trading=True, approved_signal_sources=("scan",))
+    run_cycle(config, broker, Paths(tmp_path), MONDAY)
+    assert [intent.symbol for intent in broker.placed] == ["NVDA", "AAPL"]
+    assert entries_placed(Paths(tmp_path), MONDAY.date()) == 2
+
+    _signal(tmp_path, "c.json", ticker="RTX", source="scan")
+    run_cycle(config, broker, Paths(tmp_path), MONDAY.replace(hour=11))
+    assert [intent.symbol for intent in broker.placed] == ["NVDA", "AAPL"]
+    assert "max trades per day" in _reasons(tmp_path)
+
+    broker.prices["NVDA"] = Decimal("10.60")
+    broker.holdings[0] = _position("NVDA", Decimal("1"), Decimal("10"), Decimal("0.60"))
+    run_cycle(make_config(live_trading=True, take_profit_pct=Decimal("6")), broker, Paths(tmp_path), MONDAY.replace(hour=12))
+    sells = [intent for intent in broker.placed if intent.side == "SELL"]
+    assert [(intent.symbol, intent.reason) for intent in sells] == [("NVDA", "take_profit")]
+
+
+def test_max_trades_per_day_must_be_a_positive_integer(tmp_path: Path) -> None:
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "max_dollars_per_trade: 50",
+                "max_open_positions: 3",
+                "max_daily_loss: 50",
+                "max_trades_per_day: 0",
+                "take_profit_pct: 6",
+                "allowed_tickers: [SPY]",
+                "allow_naked_short_options: false",
+                "live_trading: false",
+                "approved_signal_sources: []",
+                "strategy:",
+                "  ema_period: 9",
+                "  bar_minutes: 3",
+                "  check_interval_minutes: 3",
+                "  source: ema_vwap",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    try:
+        load_config(path)
+    except ValueError as exc:
+        assert "max_trades_per_day" in str(exc)
+    else:
+        raise AssertionError("expected validation error")
 
 
 def test_max_open_positions_blocks_a_new_entry(tmp_path: Path) -> None:
@@ -846,6 +904,7 @@ def make_config(**overrides) -> Config:
         "max_dollars_per_trade": Decimal("50"),
         "max_open_positions": 3,
         "max_daily_loss": Decimal("50"),
+        "max_trades_per_day": 2,
         "take_profit_pct": Decimal("3"),
         "allowed_tickers": ("NVDA", "AAPL", "RTX", "LMT"),
         "allow_naked_short_options": False,

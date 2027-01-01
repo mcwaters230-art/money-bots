@@ -14,6 +14,7 @@ CONFIG_PATH = PACKAGE_DIR / "config.yaml"
 CEILING_DOLLARS = Decimal("50")
 CEILING_POSITIONS = 3
 CEILING_DAILY_LOSS = Decimal("50")
+CEILING_TRADES_PER_DAY = 2
 CEILING_TAKE_PROFIT = Decimal("6")
 CEILING_TICKERS = frozenset({"SPY", "NVDA", "AAPL", "RTX", "LMT"})
 
@@ -54,6 +55,7 @@ class Config:
     max_dollars_per_trade: Decimal
     max_open_positions: int
     max_daily_loss: Decimal
+    max_trades_per_day: int
     take_profit_pct: Decimal
     allowed_tickers: tuple[str, ...]
     allow_naked_short_options: bool
@@ -78,6 +80,14 @@ class Config:
             self,
             "max_daily_loss",
             _clamp_money(self.max_daily_loss, CEILING_DAILY_LOSS),
+        )
+        trades = int(self.max_trades_per_day)
+        if trades < 1:
+            raise ValueError("max_trades_per_day must be at least 1")
+        object.__setattr__(
+            self,
+            "max_trades_per_day",
+            min(trades, CEILING_TRADES_PER_DAY),
         )
         object.__setattr__(
             self,
@@ -158,6 +168,7 @@ def load_config(path: Path | None = None) -> Config:
         max_dollars_per_trade=Decimal(str(raw["max_dollars_per_trade"])),
         max_open_positions=int(raw["max_open_positions"]),
         max_daily_loss=Decimal(str(raw["max_daily_loss"])),
+        max_trades_per_day=_require_int(raw, "max_trades_per_day"),
         take_profit_pct=Decimal(str(raw["take_profit_pct"])),
         allowed_tickers=tuple(str(ticker).strip().upper() for ticker in tickers),
         allow_naked_short_options=bool(raw["allow_naked_short_options"]),
@@ -193,6 +204,18 @@ def _optional_int(raw: dict, key: str) -> int | None:
     if key not in raw or raw[key] is None:
         return None
     return int(raw[key])
+
+
+def _require_int(raw: dict, key: str) -> int:
+    if key not in raw or raw[key] is None or isinstance(raw[key], bool):
+        raise ValueError(f"{key} must be an integer")
+    try:
+        value = int(raw[key])
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{key} must be an integer") from exc
+    if isinstance(raw[key], float) and raw[key] != value:
+        raise ValueError(f"{key} must be an integer")
+    return value
 
 
 def _clamp_money(value: Decimal, ceiling: Decimal) -> Decimal:

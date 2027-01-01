@@ -1,0 +1,4 @@
+{"time":"2026-12-07T17:25:29Z","reason":"take_profit","symbol":"GNW","side":"SELL","qty":"1","limit_price":"7.57","order_id":null,"fill_price":null,"realized_pnl":null,"dry_run":true,"client_order_id":"4f7f27cbbfb94974a0b6f8da4b6f92f0"}
+{"time":"2026-12-07T17:38:43Z","reason":"take_profit","symbol":"GNW","side":"SELL","qty":"1","limit_price":"7.58","order_id":null,"fill_price":null,"realized_pnl":null,"dry_run":true,"client_order_id":"36964711c6054dd9a0fc7daa1a87187c"}
+{"time":"2026-12-07T17:54:11Z","reason":"take_profit","symbol":"GNW","side":"SELL","qty":"1","limit_price":"7.58","order_id":null,"fill_price":null,"realized_pnl":null,"dry_run":false,"client_order_id":"c9d05fb6f90e4db09a813dbc5c114b77"}
+{"time":"2026-12-07T17:56:58Z","reason":"fill","symbol":"GNW","side":"SELL","qty":"1","limit_price":"7.58","order_id":"JMGAUUSIIVJUDAEHOBNEGLKFN9","fill_price":"7.58","realized_pnl":"3.77","dry_run":false,"client_order_id":"c9d05fb6f90e4db09a813dbc5c114b77"}

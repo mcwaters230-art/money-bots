@@ -520,6 +520,7 @@ def _yaml(extra: str = "", take_profit: str = "6", dollars: str = "50", tickers:
 max_dollars_per_trade: {dollars}
 max_open_positions: 3
 max_daily_loss: 50
+max_trades_per_day: 2
 take_profit_pct: {take_profit}
 allowed_tickers: {tickers}
 allow_naked_short_options: true
