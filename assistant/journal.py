@@ -139,10 +139,11 @@ def summarize(rows: list[dict], config: Config, start: date, end: date) -> Journ
 
 def format_stats(stats: JournalStats) -> str:
     hour = "n/a" if stats.best_entry_hour is None else f"{stats.best_entry_hour:02d}:00 et"
+    rules = "n/a" if stats.trades == 0 else f"{stats.within_rules_pct}%"
     return (
         f"{stats.trades} trades, {stats.wins} wins, {stats.losses} losses, "
         f"win rate {stats.win_rate}%, realized {stats.realized}, "
-        f"rules {stats.within_rules_pct}%, best entry hour {hour}"
+        f"rules {rules}, best entry hour {hour}"
     )
 
 

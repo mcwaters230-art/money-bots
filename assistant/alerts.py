@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from assistant.prices import px
 from swing_bot.webull_client import Snapshot
 
 
@@ -79,14 +80,14 @@ def _hit_text(alert: Alert, snap: Snapshot) -> str | None:
         return None
     ticker = alert.ticker.lower()
     if alert.kind == "above" and last >= alert.level:
-        return f"{last} {ticker} above {alert.level}"
+        return f"{px(last)} {ticker} above {px(alert.level)}"
     if alert.kind == "below" and last <= alert.level:
-        return f"{last} {ticker} below {alert.level}"
+        return f"{px(last)} {ticker} below {px(alert.level)}"
     if alert.kind == "move_pct":
         previous = snap.previous_close
         if previous is None or previous == 0:
             return None
         move = ((last - previous) / previous * Decimal("100")).quantize(Decimal("0.01"))
         if abs(move) >= alert.level:
-            return f"{move}% {ticker} last {last} vs {previous}"
+            return f"{move}% {ticker} last {px(last)} vs {px(previous)}"
     return None

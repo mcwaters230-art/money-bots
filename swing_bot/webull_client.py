@@ -11,10 +11,11 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Callable
 
+from swing_bot.bars import parse_bar_time
 from swing_bot.calendar import NY
 
 US_REGION = "us"
@@ -253,8 +254,22 @@ def parse_snapshots(payload: Any) -> dict[str, Snapshot]:
 
 
 def parse_daily_bars(payload: Any) -> dict[str, list[DailyBar]]:
+    """Parse Webull batch daily bars.
+
+    The SDK payload is ``{"result": [{"symbol", "result": [bars]}]}``. Each bar
+    has ``time``, ``open``, ``high``, ``low``, and ``close``. ``time`` is a UTC
+    stamp such as ``2026-12-30T05:00:00.000+0000`` and identifies the trading
+    date. Bars may arrive newest-first or oldest-first; the returned lists are
+    sorted oldest to newest.
+    """
     grouped: dict[str, list[DailyBar]] = {}
-    rows = payload.get("result") if isinstance(payload, dict) else payload
+    rows = payload if isinstance(payload, list) else None
+    if rows is None and isinstance(payload, dict):
+        for key in ("result", "data"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                rows = value
+                break
     if not isinstance(rows, list):
         return grouped
     for row in rows:
@@ -271,13 +286,14 @@ def parse_daily_bars(payload: Any) -> dict[str, list[DailyBar]]:
             close = Decimal(str(bar["close"]))
             parsed.append(
                 DailyBar(
-                    day=_bar_date(bar.get("time")),
+                    day=_daily_bar_day(bar.get("time")),
                     open=_dec(bar.get("open")) or close,
                     high=_dec(bar.get("high")) or close,
                     low=_dec(bar.get("low")) or close,
                     close=close,
                 )
             )
+        parsed.sort(key=lambda item: item.day or date.min)
         grouped[symbol] = parsed
     return grouped
 
@@ -353,8 +369,15 @@ def parse_position_symbols(payload: Any) -> list[str]:
 
 
 def prior_session_bar(bars: list[DailyBar], today: date) -> DailyBar | None:
-    done = [bar for bar in bars if bar.day is None or bar.day < today]
-    return done[-1] if done else None
+    """Latest completed daily bar strictly before ``today``.
+
+    Webull may return newest-first. Undated bars are ignored so a missing
+    timestamp cannot pick the wrong session. Today's partial bar is excluded.
+    """
+    done = [bar for bar in bars if bar.day is not None and bar.day < today]
+    if not done:
+        return None
+    return max(done, key=lambda bar: bar.day)
 
 
 def _ok(response: Any) -> Any:
@@ -390,6 +413,14 @@ def _bar_date(value: Any) -> date | None:
         return date.fromisoformat(value[:10])
     except ValueError:
         return None
+
+
+def _daily_bar_day(value: Any) -> date | None:
+    """Trading date for a daily bar. Webull stamps these in UTC."""
+    parsed = parse_bar_time(value)
+    if parsed is not None:
+        return parsed.astimezone(timezone.utc).date()
+    return _bar_date(value)
 
 
 def _dec(value: Any) -> Decimal | None:

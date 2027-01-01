@@ -15,7 +15,7 @@ from assistant.run import run_once
 from assistant.schedule import alerts_due, journal_due, morning_due, morning_skip, weekly_due
 from swing_bot.calendar import NY
 from swing_bot.config import load_config
-from swing_bot.webull_client import DailyBar, EarningsDate, Headline, Snapshot
+from swing_bot.webull_client import DailyBar, EarningsDate, Headline, Snapshot, parse_daily_bars, prior_session_bar
 from tests.test_swing_bot import _read
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +78,10 @@ def test_journal_stats_from_sample_orders() -> None:
     text = format_stats(stats)
     assert text.startswith("1 trades, 1 wins, 0 losses")
     assert "realized 3.77" in text
+    empty = summarize([], config, start, end)
+    assert empty.trades == 0
+    assert "rules n/a" in format_stats(empty)
+    assert "rules 0.0%" not in format_stats(empty)
 
 
 def test_alerts_fire_once_per_day_and_reload(tmp_path: Path) -> None:
@@ -91,10 +95,10 @@ def test_alerts_fire_once_per_day_and_reload(tmp_path: Path) -> None:
     market.snaps["QQQ"] = Snapshot("QQQ", Decimal("100.4"), Decimal("100"), None, None, None)
     run_once(paths, market, MONDAY_OPEN, econ_fetch=lambda: [], nasdaq=lambda _day: [])
     notes = [row["text"] for row in _read(paths.notify_log)]
-    assert notes == ["101 spy above 100"]
+    assert notes == ["101.00 spy above 100.00"]
 
     run_once(paths, market, MONDAY_OPEN.replace(minute=1), econ_fetch=lambda: [], nasdaq=lambda _day: [])
-    assert [row["text"] for row in _read(paths.notify_log)] == ["101 spy above 100"]
+    assert [row["text"] for row in _read(paths.notify_log)] == ["101.00 spy above 100.00"]
 
     paths.alerts_path.write_text(
         "alerts:\n  - ticker: IWM\n    below: 50\n",
@@ -103,10 +107,10 @@ def test_alerts_fire_once_per_day_and_reload(tmp_path: Path) -> None:
     market.snaps["IWM"] = Snapshot("IWM", Decimal("49"), Decimal("50"), None, None, None)
     run_once(paths, market, MONDAY_OPEN.replace(minute=2), econ_fetch=lambda: [], nasdaq=lambda _day: [])
     notes = [row["text"] for row in _read(paths.notify_log)]
-    assert notes[-1] == "49 iwm below 50"
+    assert notes[-1] == "49.00 iwm below 50.00"
 
     loaded = load_alerts(paths.alerts_path)
-    assert hits(loaded, market.snaps)[0][1] == "49 iwm below 50"
+    assert hits(loaded, market.snaps)[0][1] == "49.00 iwm below 50.00"
 
 
 def test_morning_note_sends_once_and_skips_after_the_open(tmp_path: Path) -> None:
@@ -117,7 +121,8 @@ def test_morning_note_sends_once_and_skips_after_the_open(tmp_path: Path) -> Non
             symbol, Decimal(last), Decimal(prev), None, None, Decimal(last)
         )
         market.bars[symbol] = [
-            DailyBar(date(2026, 12, 4), Decimal("99"), Decimal("102"), Decimal("98"), Decimal(prev))
+            DailyBar(date(2026, 12, 4), Decimal("99"), Decimal("102.126"), Decimal("98.5"), Decimal(prev)),
+            DailyBar(date(2026, 12, 7), Decimal(prev), Decimal("103"), Decimal("100"), Decimal(last)),
         ]
     events = [
         EconEvent("CPI m/m", datetime(2026, 12, 7, 8, 30, tzinfo=NY), "High"),
@@ -126,9 +131,14 @@ def test_morning_note_sends_once_and_skips_after_the_open(tmp_path: Path) -> Non
     notes = [row["text"] for row in _read(paths.notify_log)]
     morning = [note for note in notes if "spy" in note and "cpi" in note]
     assert len(morning) == 1
-    assert morning[0].startswith("1.00% spy")
+    assert "spy 1.00% pre 101.00 (close 100.00) | prior day hi 102.13 lo 98.50" in morning[0]
+    assert "events: 08:30 cpi m/m" in morning[0]
     run_once(paths, market, MONDAY_MORNING.replace(minute=10), econ_fetch=lambda: events, nasdaq=lambda _day: [])
-    morning_again = [note for note in _read(paths.notify_log) if "cpi m/m" in note["text"] and note["text"].startswith("1.00%")]
+    morning_again = [
+        note
+        for note in _read(paths.notify_log)
+        if "events: 08:30 cpi m/m" in note["text"] and "spy 1.00%" in note["text"]
+    ]
     assert len(morning_again) == 1
 
     late = _paths(tmp_path / "late")
@@ -281,6 +291,53 @@ def test_planner_pass_and_fail_including_max_trades_per_day(tmp_path: Path) -> N
         swing_paths=paths,
     )
     assert "FAIL allowed_tickers" in blocked
+
+
+def test_prior_day_bar_uses_the_latest_completed_session_when_bars_are_newest_first() -> None:
+    payload = {
+        "result": [
+            {
+                "symbol": "SPY",
+                "instrument_id": "913243251",
+                "result": [
+                    {
+                        "time": "2026-12-31T05:00:00.000+0000",
+                        "open": "728.10",
+                        "high": "730.40",
+                        "low": "721.80",
+                        "close": "722.43",
+                        "volume": "1000",
+                    },
+                    {
+                        "time": "2026-12-30T05:00:00.000+0000",
+                        "open": "727.00",
+                        "high": "731.20",
+                        "low": "725.10",
+                        "close": "729.61",
+                        "volume": "2000",
+                    },
+                    {
+                        "time": "2026-12-16T05:00:00.000+0000",
+                        "open": "710.00",
+                        "high": "716.90315",
+                        "low": "702.569872",
+                        "close": "712.40",
+                        "volume": "3000",
+                    },
+                ],
+            }
+        ]
+    }
+    bars = parse_daily_bars(payload)["SPY"]
+    assert [bar.day.isoformat() for bar in bars] == ["2026-12-16", "2026-12-30", "2026-12-31"]
+    prior = prior_session_bar(bars, date(2026, 12, 31))
+    assert prior is not None
+    assert prior.day == date(2026, 12, 30)
+    assert prior.high == Decimal("731.20")
+    assert prior.low == Decimal("725.10")
+    assert prior.close == Decimal("729.61")
+    # The old last-item pick would have taken the oldest bar, whose high is below the prior close.
+    assert bars[0].high < Decimal("729.61")
 
 
 def test_econ_filter_keeps_major_usd_events() -> None:

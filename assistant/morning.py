@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from assistant.econ import EconEvent, events_on, format_event
+from assistant.prices import px
 from swing_bot.calendar import as_ny
 from swing_bot.webull_client import DailyBar, Snapshot, prior_session_bar
 
@@ -24,7 +25,7 @@ def morning_text(
     missing: list[str],
 ) -> str:
     day = as_ny(now).date()
-    parts: list[str] = []
+    lines: list[str] = []
     try:
         snaps = market.snapshots(list(INDEXES), extended=True)
     except Exception:
@@ -36,21 +37,21 @@ def morning_text(
         bars = {}
         missing.append("prior day bars")
     for symbol in INDEXES:
-        parts.append(_index_bit(symbol, snaps.get(symbol), bars.get(symbol) or [], day))
+        lines.append(_index_line(symbol, snaps.get(symbol), bars.get(symbol) or [], day))
     if events is None:
-        parts.append("econ calendar missing")
+        lines.append("events: missing")
     else:
         today = events_on(events, day)
         if today:
-            parts.append("econ " + "; ".join(format_event(event) for event in today))
+            lines.append("events: " + "; ".join(format_event(event) for event in today))
         else:
-            parts.append("no major us econ events")
+            lines.append("events: none")
     if missing:
-        parts.append("missing " + ", ".join(missing))
-    return "; ".join(parts)
+        lines.append("missing " + ", ".join(missing))
+    return "\n".join(lines)
 
 
-def _index_bit(symbol: str, snap: Snapshot | None, bars: list[DailyBar], day: date) -> str:
+def _index_line(symbol: str, snap: Snapshot | None, bars: list[DailyBar], day: date) -> str:
     label = symbol.lower()
     last = None
     previous = None
@@ -63,8 +64,9 @@ def _index_bit(symbol: str, snap: Snapshot | None, bars: list[DailyBar], day: da
     gap = "n/a"
     if last is not None and previous not in (None, Decimal("0")):
         gap = f"{((last - previous) / previous * Decimal('100')).quantize(Decimal('0.01'))}%"
-    last_txt = "n/a" if last is None else str(last)
-    prev_txt = "n/a" if previous is None else str(previous)
-    high = "n/a" if prior is None else str(prior.high)
-    low = "n/a" if prior is None else str(prior.low)
-    return f"{gap} {label} {last_txt} vs {prev_txt} prior {high}/{low}"
+    high = "n/a" if prior is None else px(prior.high)
+    low = "n/a" if prior is None else px(prior.low)
+    return (
+        f"{label} {gap} pre {px(last)} (close {px(previous)}) | "
+        f"prior day hi {high} lo {low}"
+    )
