@@ -1,0 +1,195 @@
+date,day,time_et,event,agency,source,notes,end_date,status
+2027-01-05,Tuesday,10:00 AM ET,JOLTS — November 2026,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-01-07,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-01-08,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — December 2026",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-01-13,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — December 2026,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-01-14,Thursday,8:30 AM ET,PPI (Producer Price Index) — December 2026,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-01-14,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-01-15,Friday,8:30 AM ET,Retail sales — December 2026,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-01-20,Wednesday,8:30 AM ET,Housing starts and building permits — December 2026,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-01-21,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-01-26,Tuesday,All day,FOMC meeting (January 26-27),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-01-27,published
+2027-01-27,Wednesday,8:30 AM ET,Durable goods orders (advance) — December 2026,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-01-27,Wednesday,2:00 PM ET,FOMC statement and policy decision,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-01-28,Thursday,8:30 AM ET,"GDP (Advance Estimate), 4th Quarter and Year 2026",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-01-28,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — December 2026,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-01-28,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-01-29,Friday,8:30 AM ET,ECI (Employment Cost Index) — Fourth Quarter 2026,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-02-01,Monday,3:00 PM ET,Treasury financing estimates and economic policy statements to TBAC,U.S. Treasury,https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents,Date published by Treasury. Time based on the corresponding November 2026 release; future time not separately specified.,,published
+2027-02-02,Tuesday,10:00 AM ET,JOLTS — December 2026,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-02-03,Wednesday,8:30 AM ET,Treasury quarterly refunding statement,U.S. Treasury,https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents,"Date published by Treasury; matches the announced dates for the new 3-year, 10-year and 30-year securities in its tentative auction schedule. Time based on the November 2026 refunding; future time not separately specified.",,published
+2027-02-04,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-02-05,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — January 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-02-11,Thursday,8:30 AM ET,CPI (Consumer Price Index) — January 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-02-11,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-02-12,Friday,8:30 AM ET,PPI (Producer Price Index) — January 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-02-17,Wednesday,8:30 AM ET,Retail sales — January 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-02-17,Wednesday,2:00 PM ET,FOMC minutes — January 26-27 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-02-18,Thursday,8:30 AM ET,Housing starts and building permits — January 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,Census completes a scheduled housing survey sample redesign with this release (https://www.census.gov/construction/nrc/pdf/newresconst.pdf).,,published
+2027-02-18,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-02-25,Thursday,8:30 AM ET,Durable goods orders (advance) — January 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-02-25,Thursday,8:30 AM ET,"GDP (Second Estimate), 4th Quarter and Year 2026",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-02-25,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — January 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-02-25,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-03-04,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-03-05,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — February 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-03-09,Tuesday,10:00 AM ET,JOLTS — January 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-03-10,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — February 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-03-11,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-03-12,Friday,8:30 AM ET,PPI (Producer Price Index) — February 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-03-16,Tuesday,All day,FOMC meeting (March 16-17),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-03-17,published
+2027-03-16,Tuesday,8:30 AM ET,Retail sales — February 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-03-17,Wednesday,8:30 AM ET,Housing starts and building permits — February 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-03-17,Wednesday,2:00 PM ET,FOMC statement and policy decision + Summary of Economic Projections,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-03-18,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-03-25,Thursday,8:30 AM ET,Durable goods orders (advance) — February 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-03-25,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-03-30,Tuesday,10:00 AM ET,JOLTS — February 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-03-31,Wednesday,8:30 AM ET,"GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 4th Quarter and Year 2026",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-03-31,Wednesday,8:30 AM ET,Personal Income and Outlays / PCE — February 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-04-01,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-04-02,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — March 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-04-07,Wednesday,2:00 PM ET,FOMC minutes — March 16-17 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-04-08,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-04-13,Tuesday,8:30 AM ET,CPI (Consumer Price Index) — March 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-04-14,Wednesday,8:30 AM ET,PPI (Producer Price Index) — March 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-04-15,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-04-16,Friday,8:30 AM ET,Retail sales — March 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-04-20,Tuesday,8:30 AM ET,Housing starts and building permits — March 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-04-22,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-04-27,Tuesday,All day,FOMC meeting (April 27-28),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-04-28,published
+2027-04-27,Tuesday,8:30 AM ET,Durable goods orders (advance) — March 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-04-28,Wednesday,2:00 PM ET,FOMC statement and policy decision,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-04-29,Thursday,8:30 AM ET,"GDP (Advance Estimate), 1st Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-04-29,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — March 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-04-29,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-04-30,Friday,8:30 AM ET,ECI (Employment Cost Index) — First Quarter 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-05-04,Tuesday,10:00 AM ET,JOLTS — March 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-05-06,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-05-07,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — April 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-05-12,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — April 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-05-13,Thursday,8:30 AM ET,PPI (Producer Price Index) — April 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-05-13,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-05-14,Friday,8:30 AM ET,Retail sales — April 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-05-18,Tuesday,8:30 AM ET,Housing starts and building permits — April 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-05-19,Wednesday,2:00 PM ET,FOMC minutes — April 27-28 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-05-20,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-05-27,Thursday,8:30 AM ET,Durable goods orders (advance) — April 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-05-27,Thursday,8:30 AM ET,"GDP (Second Estimate) and Corporate Profits, 1st Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-05-27,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — April 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-05-27,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-06-02,Wednesday,10:00 AM ET,JOLTS — April 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-06-03,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-06-04,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — May 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-06-08,Tuesday,All day,FOMC meeting (June 8-9),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-06-09,published
+2027-06-09,Wednesday,2:00 PM ET,FOMC statement and policy decision + Summary of Economic Projections,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-06-10,Thursday,8:30 AM ET,CPI (Consumer Price Index) — May 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-06-10,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-06-11,Friday,8:30 AM ET,PPI (Producer Price Index) — May 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-06-16,Wednesday,8:30 AM ET,Retail sales — May 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-06-17,Thursday,8:30 AM ET,Housing starts and building permits — May 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,Day before Juneteenth National Independence Day (2027-06-18); date shown as published.,,published
+2027-06-17,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-06-24,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-06-25,Friday,8:30 AM ET,Durable goods orders (advance) — May 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-06-25,Friday,8:30 AM ET,"GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 1st Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-06-25,Friday,8:30 AM ET,Personal Income and Outlays / PCE — May 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-06-29,Tuesday,10:00 AM ET,JOLTS — May 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-06-30,Wednesday,2:00 PM ET,FOMC minutes — June 8-9 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-07-01,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-07-02,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — June 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-07-08,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-07-14,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — June 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-07-15,Thursday,8:30 AM ET,PPI (Producer Price Index) — June 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-07-15,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-07-16,Friday,8:30 AM ET,Retail sales — June 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-07-20,Tuesday,8:30 AM ET,Housing starts and building permits — June 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-07-22,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-07-27,Tuesday,All day,FOMC meeting (July 27-28),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-07-28,published
+2027-07-28,Wednesday,8:30 AM ET,Durable goods orders (advance) — June 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-07-28,Wednesday,2:00 PM ET,FOMC statement and policy decision,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-07-29,Thursday,8:30 AM ET,"GDP (Advance Estimate), 2nd Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-07-29,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — June 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-07-29,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-07-30,Friday,8:30 AM ET,ECI (Employment Cost Index) — Second Quarter 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-08-03,Tuesday,10:00 AM ET,JOLTS — June 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-08-05,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-08-06,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — July 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-08-10,Tuesday,8:30 AM ET,PPI (Producer Price Index) — July 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-08-11,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — July 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-08-12,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-08-16,Monday,8:30 AM ET,Retail sales — July 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-08-17,Tuesday,8:30 AM ET,Housing starts and building permits — July 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-08-18,Wednesday,2:00 PM ET,FOMC minutes — July 27-28 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-08-19,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-08-25,Wednesday,8:30 AM ET,Durable goods orders (advance) — July 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-08-25,Wednesday,8:30 AM ET,"GDP (Second Estimate) and Corporate Profits, 2nd Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-08-25,Wednesday,8:30 AM ET,Personal Income and Outlays / PCE — July 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-08-26,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-08-31,Tuesday,10:00 AM ET,JOLTS — July 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-09-02,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-09-03,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — August 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-09-09,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-09-10,Friday,8:30 AM ET,PPI (Producer Price Index) — August 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-09-14,Tuesday,All day,FOMC meeting (September 14-15),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-09-15,published
+2027-09-14,Tuesday,8:30 AM ET,CPI (Consumer Price Index) — August 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-09-15,Wednesday,2:00 PM ET,FOMC statement and policy decision + Summary of Economic Projections,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-09-16,Thursday,8:30 AM ET,Retail sales — August 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-09-16,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-09-21,Tuesday,8:30 AM ET,Housing starts and building permits — August 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-09-23,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-09-27,Monday,8:30 AM ET,Durable goods orders (advance) — August 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-09-30,Thursday,8:30 AM ET,"GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 2nd Quarter 2027; State Consumer Spending, 2026",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-09-30,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — August 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-09-30,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-10-05,Tuesday,10:00 AM ET,JOLTS — August 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-10-06,Wednesday,2:00 PM ET,FOMC minutes — September 14-15 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-10-07,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-10-08,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — September 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-10-14,Thursday,8:30 AM ET,CPI (Consumer Price Index) — September 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-10-14,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-10-15,Friday,8:30 AM ET,PPI (Producer Price Index) — September 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-10-15,Friday,8:30 AM ET,Retail sales — September 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-10-19,Tuesday,8:30 AM ET,Housing starts and building permits — September 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-10-21,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-10-26,Tuesday,All day,FOMC meeting (October 26-27) — Monetary Policy Strategy Meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Strategy discussion only; the Fed will not announce a policy decision as usual. Output and timing not yet published. Tentative until confirmed at the preceding FOMC meeting.,2027-10-27,published
+2027-10-27,Wednesday,8:30 AM ET,Durable goods orders (advance) — September 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-10-28,Thursday,8:30 AM ET,"GDP (Advance Estimate), 3rd Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-10-28,Thursday,8:30 AM ET,Personal Income and Outlays / PCE — September 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-10-28,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-10-29,Friday,8:30 AM ET,ECI (Employment Cost Index) — Third Quarter 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-11-02,Tuesday,10:00 AM ET,JOLTS — September 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-11-04,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-11-05,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — October 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-11-10,Wednesday,8:30 AM ET,CPI (Consumer Price Index) — October 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,Day before Veterans Day (2027-11-11); date shown as published.,,published
+2027-11-10,Wednesday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Shifted as published by DOL from Thursday, November 11 (Veterans Day) to Wednesday, November 10.",,recurring
+2027-11-12,Friday,8:30 AM ET,PPI (Producer Price Index) — October 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,Day after Veterans Day (2027-11-11); date shown as published.,,published
+2027-11-16,Tuesday,All day,FOMC meeting (November 16-17),Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Tentative until confirmed at the preceding FOMC meeting.,2027-11-17,published
+2027-11-16,Tuesday,8:30 AM ET,Retail sales — October 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-11-17,Wednesday,8:30 AM ET,Housing starts and building permits — October 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-11-17,Wednesday,2:00 PM ET,FOMC statement and policy decision + Summary of Economic Projections,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event. The Chair's press conference has been held at 2:30 PM ET.,,published
+2027-11-18,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-11-24,Wednesday,8:30 AM ET,Durable goods orders (advance) — October 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,Day before Thanksgiving Day (2027-11-25); date shown as published.,,published
+2027-11-24,Wednesday,8:30 AM ET,"GDP (Second Estimate) and Corporate Profits, 3rd Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,Day before Thanksgiving Day (2027-11-25); date shown as published.,,published
+2027-11-24,Wednesday,8:30 AM ET,Personal Income and Outlays / PCE — October 2027,BEA,https://www.bea.gov/news/schedule/next-year,Day before Thanksgiving Day (2027-11-25); date shown as published.,,published
+2027-11-24,Wednesday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Shifted as published by DOL from Thursday, November 25 (Thanksgiving Day) to Wednesday, November 24.",,recurring
+2027-12-01,Wednesday,10:00 AM ET,JOLTS — October 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-12-02,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-12-03,Friday,8:30 AM ET,"Employment Situation (nonfarm payrolls, unemployment) — November 2027",BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-12-08,Wednesday,2:00 PM ET,FOMC minutes — November 16-17 meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Derived: the Fed states that minutes are released three weeks after the policy decision. Individual date not separately published. Time based on the Fed's standard 2026 release time; the Fed has not yet posted 2027 monthly calendar entries for this event.,,derived
+2027-12-09,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-12-10,Friday,8:30 AM ET,CPI (Consumer Price Index) — November 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-12-15,Wednesday,8:30 AM ET,PPI (Producer Price Index) — November 2027,BLS,https://www.bls.gov/schedule/2027/home.htm,,,published
+2027-12-15,Wednesday,8:30 AM ET,Retail sales — November 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-12-16,Thursday,8:30 AM ET,Housing starts and building permits — November 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-12-16,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-12-22,Wednesday,8:30 AM ET,Durable goods orders (advance) — November 2027,Census Bureau,https://www.census.gov/economic-indicators/calendar-listview.html,,,published
+2027-12-22,Wednesday,8:30 AM ET,"GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2027",BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-12-22,Wednesday,8:30 AM ET,Personal Income and Outlays / PCE — November 2027,BEA,https://www.bea.gov/news/schedule/next-year,,,published
+2027-12-23,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+2027-12-30,Thursday,8:30 AM ET,Weekly jobless claims,Department of Labor,https://oui.doleta.gov/unemploy/archive.asp,"Recurring Thursday release, as published by DOL.",,recurring
+not yet published,,not yet published,Beige Book — all 2027 releases,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/beige-book-default.htm,The Fed page currently lists 2026 releases only. In 2026 the Beige Book was released at 2:00 PM ET.,,not yet published
+not yet published,,not yet published,Treasury quarterly refunding — May 2027,U.S. Treasury,https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents,"Treasury currently publishes only the next refunding date, February 3, 2027.",,not yet published
+not yet published,,not yet published,Treasury quarterly refunding — August 2027,U.S. Treasury,https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents,No official date found.,,not yet published
+not yet published,,not yet published,Treasury quarterly refunding — November 2027,U.S. Treasury,https://home.treasury.gov/policy-issues/financing-the-government/quarterly-refunding/most-recent-quarterly-refunding-documents,No official date found.,,not yet published
+not yet published,,not yet published,Fed Chair semiannual Monetary Policy Report testimony — 2027,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/mpr_default.htm,No 2027 testimony found on the Fed calendar or Monetary Policy Report page.,,not yet published
+not yet published,,not yet published,FOMC minutes — October 26-27 strategy meeting,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,No publication date found for this strategy meeting.,,not yet published

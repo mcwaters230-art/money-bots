@@ -7,7 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from assistant.alerts import hits, load_alerts
-from assistant.econ import EconEvent, events_on
+from assistant.econ import EconEvent, events_between, events_in_window, events_on, load_official, merge_events
+from assistant.weekly import weekly_text
 from assistant.journal import format_stats, load_rows, summarize, week_window
 from assistant.paths import Paths
 from assistant.plan import checklist
@@ -338,6 +339,70 @@ def test_prior_day_bar_uses_the_latest_completed_session_when_bars_are_newest_fi
     assert prior.close == Decimal("729.61")
     # The old last-item pick would have taken the oldest bar, whose high is below the prior close.
     assert bars[0].high < Decimal("729.61")
+
+
+def test_official_calendar_merges_with_forexfactory_and_covers_jan_4_week() -> None:
+    official = load_official()
+    assert official
+    ff = [
+        EconEvent("JOLTS Job Openings", datetime(2027, 1, 5, 10, 0, tzinfo=NY), "High"),
+        EconEvent("ISM Manufacturing PMI", datetime(2027, 1, 5, 10, 0, tzinfo=NY), "Medium"),
+        EconEvent("Unemployment Claims", datetime(2027, 1, 7, 8, 30, tzinfo=NY), "Low"),
+        EconEvent("CPI m/m", datetime(2026, 12, 10, 8, 30, tzinfo=NY), "High"),
+    ]
+    merged = merge_events(official, ff)
+    jan5 = [event.title for event in events_on(merged, date(2027, 1, 5))]
+    assert any("jolts" in title.lower() for title in jan5)
+    assert "JOLTS Job Openings" not in jan5
+    assert "ISM Manufacturing PMI" in jan5
+    jan7 = [event.title.lower() for event in events_on(merged, date(2027, 1, 7))]
+    assert any("jobless" in title for title in jan7)
+    assert "unemployment claims" not in jan7
+    assert any(event.title == "CPI m/m" for event in merged)
+
+    week = events_in_window([], date(2027, 1, 4), date(2027, 1, 8))
+    assert week is not None
+    titles = " ".join(event.title.lower() for event in events_between(week, date(2027, 1, 4), date(2027, 1, 8)))
+    assert "jolts" in titles
+    assert "jobless" in titles
+    assert "employment situation" in titles or "payroll" in titles
+
+    text = weekly_text(
+        date(2027, 1, 3),
+        week,
+        None,
+        [],
+        [],
+        nasdaq=lambda _day: [],
+    )
+    assert "no major us econ events" not in text
+    assert "10:00 jolts" in text
+    assert "08:30 weekly jobless claims" in text
+    assert "08:30 employment situation" in text
+    assert "https://" not in text
+
+    outside = events_in_window(ff, date(2026, 12, 7), date(2026, 12, 11))
+    assert outside == ff
+    assert events_in_window(ff, date(2027, 1, 4), date(2027, 1, 8), csv_path=ROOT / "missing.csv") == ff
+
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory() as raw:
+        paths = _paths(Path(raw))
+        run_once(
+            paths,
+            FakeMarket(),
+            datetime(2027, 1, 3, 18, 5, tzinfo=NY),
+            econ_fetch=lambda: [],
+            nasdaq=lambda _day: [],
+        )
+        notes = [row["text"] for row in _read(paths.notify_log)]
+        weekly = [note for note in notes if note.startswith("week 2027-01-04")]
+        assert len(weekly) == 1
+        assert "jolts" in weekly[0]
+        assert "jobless claims" in weekly[0]
+        assert "employment situation" in weekly[0]
+        assert "no major us econ events" not in weekly[0]
 
 
 def test_econ_filter_keeps_major_usd_events() -> None:

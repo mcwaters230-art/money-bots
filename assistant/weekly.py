@@ -28,7 +28,7 @@ def weekly_text(
         week = events_between(events, start, end)
         if week:
             bits = [
-                f"{as_ny(event.when).strftime('%a %H:%M')} {event.title.lower()}"
+                f"{as_ny(event.when).strftime('%a')} {format_event(event)}"
                 for event in week
             ]
             parts.append("econ " + "; ".join(bits))

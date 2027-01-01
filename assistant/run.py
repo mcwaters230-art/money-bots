@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Callable, Protocol
 
 from assistant.alerts import file_stamp, hits, load_alerts
-from assistant.econ import fetch_week
+from assistant.econ import events_in_window, fetch_week
 from assistant.journal import format_stats, last_trading_day_of_week, load_rows, summarize, week_window
 from assistant.logutil import log_event
 from assistant.morning import morning_text
@@ -110,7 +110,8 @@ def _morning(paths, market, now, state, events) -> None:
     if not morning_due(now, sent):
         return
     missing: list[str] = []
-    text = morning_text(market, now, events, missing)
+    day = as_ny(now).date()
+    text = morning_text(market, now, events_in_window(events, day, day), missing)
     notify(paths.notify_log, text)
     mark(state, "morning", key, "sent")
     log_event(paths.assistant_log, now, {"event": "morning", "text": text})
@@ -139,7 +140,15 @@ def _weekly(paths, market, now, state, events, nasdaq=None) -> None:
     missing: list[str] = []
     symbols = _watchlist(paths, market, missing)
     sunday = sunday_of(as_ny(now).date())
-    text = weekly_text(sunday, events, market, symbols, missing, nasdaq=nasdaq)
+    start, end = sunday + timedelta(days=1), sunday + timedelta(days=5)
+    text = weekly_text(
+        sunday,
+        events_in_window(events, start, end),
+        market,
+        symbols,
+        missing,
+        nasdaq=nasdaq,
+    )
     notify(paths.notify_log, text)
     mark(state, "weekly", key, "sent")
     log_event(paths.assistant_log, now, {"event": "weekly", "text": text})
@@ -187,8 +196,7 @@ def _econ_cache(now, cached, cached_at, econ_fetch):
     if cached is not None and cached_at is not None and (now - cached_at) < timedelta(hours=1):
         return cached, cached_at
     try:
-        events = (econ_fetch or fetch_week)()
-        return events, now
+        return (econ_fetch or fetch_week)(), now
     except Exception:
         return None, now
 

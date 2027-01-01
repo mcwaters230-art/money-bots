@@ -66,7 +66,7 @@ Messages go to `logs/notify_outbox.jsonl` as one JSON line `{"text": "..."}`. Th
 
 On trading days at 09:00 ET it posts SPY, QQQ, and IWM pre-market last versus the prior close, the prior-day high and low, and that day's major US economic events. From 09:30 to the cash close it polls snapshots about every 60 seconds for alerts in `assistant/alerts.yaml`. Each alert fires at most once per day. After the last trading day's 16:15 ET it posts the week's journal from `logs/orders.jsonl`. On Sunday at 18:00 ET it posts the coming week's major US releases and earnings dates for allowed tickers, current positions, and alert tickers. ETFs are skipped for earnings.
 
-Economic events come from the public ForexFactory weekly JSON feed (`https://nfs.faireconomy.media/ff_calendar_thisweek.json`). Earnings come from Webull's earnings calendar, with Nasdaq's public earnings calendar as a fallback. If a source fails, the note still goes out and names what is missing.
+Economic events come first from `assistant/data/econ-calendar-2027.csv`, then from the public ForexFactory weekly JSON feed (`https://nfs.faireconomy.media/ff_calendar_thisweek.json`) for anything that file does not already list. Same-day matching releases are kept once. If the CSV is missing, or the date is outside 2027, the ForexFactory feed is used alone. Earnings come from Webull's earnings calendar, with Nasdaq's public earnings calendar as a fallback. If a source fails, the note still goes out and names what is missing.
 
 Edit `assistant/alerts.yaml` to add alerts. The file reloads when it changes. The default list is empty. Example rows are in the file comments.
 
