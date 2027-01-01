@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import time
 from datetime import date, datetime
 from decimal import Decimal
@@ -476,20 +475,15 @@ def redact(text: str, secrets: tuple[str, ...]) -> str:
 
 def _connect(app_key: str, app_secret: str):
     try:
-        from webull.core.client import ApiClient
         from webull.data.common.category import Category
         from webull.data.common.timespan import Timespan
         from webull.data.data_client import DataClient
         from webull.trade.trade_client import TradeClient
     except ImportError as exc:
         raise BrokerError("install swing_bot/requirements.txt") from exc
-    logging.getLogger("webull").setLevel(logging.CRITICAL)
-    logging.getLogger("webull").propagate = False
-    api = ApiClient(app_key, app_secret, US_REGION)
-    # The SDK would otherwise log to stdout and write webull_*_sdk.log, including token lines.
-    api._stream_logger_set = True
-    api._file_logger_set = True
-    api.add_endpoint(US_REGION, US_ENDPOINT)
+    from swing_bot.webull_client import connect_api
+
+    api = connect_api(app_key, app_secret)
     return TradeClient(api), DataClient(api), Category, Timespan
 
 

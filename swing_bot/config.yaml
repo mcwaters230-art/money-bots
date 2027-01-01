@@ -1,6 +1,7 @@
 max_dollars_per_trade: 50
 max_open_positions: 3
 max_daily_loss: 50
+max_trades_per_day: 2
 take_profit_pct: 6
 allowed_tickers:
   - SPY

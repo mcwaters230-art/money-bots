@@ -1,0 +1,15 @@
+# Price alerts. Each item needs a ticker and exactly one of: above, below, move_pct.
+# above / below fire when last is through that price. move_pct fires when last is
+# that many percent away from the prior close, either direction.
+# Each alert fires at most once per trading day. Reload happens when this file changes.
+#
+# Example:
+# alerts:
+#   - ticker: SPY
+#     above: 600
+#   - ticker: QQQ
+#     below: 400
+#   - ticker: IWM
+#     move_pct: 1.0
+
+alerts: []

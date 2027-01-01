@@ -23,6 +23,7 @@ from swing_bot.journal import (
     dec,
     eod_path,
     empty_state,
+    entries_placed,
     halt_path,
     load_state,
     money,
@@ -301,7 +302,9 @@ def _inbox(config, broker, paths, state, now, day, account_id, positions, workin
                 {"event": "signal", "file": path.name, "ticker": ticker, "result": "rejected", "reason": "sell only"},
             )
             continue
-        reason = _entry_block(config, state, day, positions, working, ticker, prices.get(ticker), halted)
+        reason = _entry_block(
+            config, state, day, positions, working, ticker, prices.get(ticker), halted, paths
+        )
         if reason is not None:
             move_signal(path, paths.rejected)
             _event(
@@ -377,7 +380,7 @@ def _strategy_entries(
             continue
         price = prices.get(ticker)
         block = _entry_block(
-            config, state, day, positions, working, ticker, price, False, daily_limit=False
+            config, state, day, positions, working, ticker, price, False, paths, daily_limit=False
         )
         if block is not None:
             _event(paths, now, {"event": "strategy", "ticker": ticker, "result": "skipped", "reason": block})
@@ -421,7 +424,17 @@ def _strategy_entries(
 
 
 def _entry_block(
-    config, state, day, positions, working, ticker, price, halted: bool, *, daily_limit: bool = True
+    config,
+    state,
+    day,
+    positions,
+    working,
+    ticker,
+    price,
+    halted: bool,
+    paths: Paths,
+    *,
+    daily_limit: bool = True,
 ) -> str | None:
     if halted:
         return "daily loss halt"
@@ -429,6 +442,8 @@ def _entry_block(
         return "sell only"
     if price is None:
         return "no quote"
+    if entries_placed(paths, day) >= config.max_trades_per_day:
+        return "max trades per day"
     if daily_limit and ticker in set(state["entries"].get(day.isoformat(), [])):
         return "already entered today"
     if ticker in state["opened"]:

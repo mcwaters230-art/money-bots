@@ -9,6 +9,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from swing_bot.calendar import as_ny
+
 
 def stamp(now: datetime) -> str:
     if now.tzinfo is None:
@@ -99,3 +101,43 @@ def dec(value: Any, default: str = "0") -> Decimal:
     if value is None or value == "":
         return Decimal(default)
     return Decimal(str(value))
+
+
+def entries_placed(paths: Any, day: date) -> int:
+    """Count buy orders written for this ET trading day. Fill rows do not count again."""
+    path = paths.orders_log
+    if not path.is_file():
+        return 0
+    count = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("side") or "").upper() != "BUY":
+            continue
+        if str(row.get("reason") or "") == "fill":
+            continue
+        stamp_day = _order_day(row.get("time"))
+        if stamp_day == day:
+            count += 1
+    return count
+
+
+def _order_day(value: object) -> date | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return as_ny(parsed).date()
